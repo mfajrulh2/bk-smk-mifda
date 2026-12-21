@@ -6,6 +6,28 @@
 @section('content')
 <div class="py-6 space-y-6">
 
+    <!-- Switcher Mode Rekap -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+            <a href="{{ route('attendance.daily.recap', ['class_id' => $selectedClass?->id, 'month' => $month ?? date('n'), 'year' => $year ?? date('Y')]) }}"
+               class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center gap-1.5">
+                <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                <span>Rekap Harian (Matriks)</span>
+            </a>
+            <a href="{{ route('attendance.recap', ['class_id' => $selectedClass?->id, 'month' => $month ?? date('n'), 'year' => $year ?? date('Y')]) }}"
+               class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center gap-1.5">
+                <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+                <span>Rekap Bulanan</span>
+            </a>
+        </div>
+
+        <a href="{{ route('attendance.daily', ['class_id' => $selectedClass?->id]) }}"
+           class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+            <i data-lucide="calendar-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Input Presensi Harian</span>
+        </a>
+    </div>
+
     <!-- Filter Bar Atas -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <form action="{{ route('attendance.recap') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">

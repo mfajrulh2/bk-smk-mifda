@@ -52,7 +52,7 @@ class DashboardController extends Controller
         }
 
         // Keep daily fallback variables for view compatibility
-        $todayAttendance = AttendanceRecord::where('date', $today)->get();
+        $todayAttendance = AttendanceRecord::whereDate('date', $today)->get();
         $totalRecordedToday = $todayAttendance->count();
         $todayHadir = $todayAttendance->where('status', 'hadir')->count();
         $todayTerlambat = $todayAttendance->where('status', 'terlambat')->count();
@@ -105,7 +105,7 @@ class DashboardController extends Controller
             $dStr = $dateObj->format('Y-m-d');
             $chartLabels[] = $dateObj->translatedFormat('D, d M');
 
-            $records = AttendanceRecord::where('date', $dStr)->get();
+            $records = AttendanceRecord::whereDate('date', $dStr)->get();
             $h = $records->whereIn('status', ['hadir', 'terlambat'])->count();
             $a = $records->whereIn('status', ['sakit', 'izin', 'alpa'])->count();
 

@@ -18,9 +18,13 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-            <a href="{{ route('attendance.input') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-700/30 transition-all">
+            <a href="{{ route('attendance.daily') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-700/30 transition-all">
+                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                <span>Input Presensi Harian</span>
+            </a>
+            <a href="{{ route('attendance.input') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition-all">
                 <i data-lucide="user-check" class="w-4 h-4"></i>
-                <span>Input Rekap Presensi</span>
+                <span>Rekap Bulanan</span>
             </a>
             <a href="{{ route('violations.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-amber-500/20 transition-all">
                 <i data-lucide="alert-triangle" class="w-4 h-4"></i>

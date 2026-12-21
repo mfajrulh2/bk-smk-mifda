@@ -109,6 +109,18 @@
                     <!-- Section: Presensi Siswa -->
                     <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Presensi Siswa</div>
                     
+                    <a href="{{ route('attendance.daily') }}" 
+                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('attendance.daily') ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                        <span>Input Presensi Harian</span>
+                    </a>
+
+                    <a href="{{ route('attendance.daily.recap') }}" 
+                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('attendance.daily.recap') ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <i data-lucide="table-2" class="w-5 h-5"></i>
+                        <span>Rekap Presensi Harian</span>
+                    </a>
+
                     <a href="{{ route('attendance.input') }}" 
                        class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('attendance.input') ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <i data-lucide="user-check" class="w-5 h-5"></i>

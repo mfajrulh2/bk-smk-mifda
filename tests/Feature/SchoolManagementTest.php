@@ -110,6 +110,102 @@ class SchoolManagementTest extends TestCase
         ]);
     }
 
+    public function test_daily_attendance_page_and_save_and_sync(): void
+    {
+        $guru = User::where('role', 'guru')->first();
+        $class = SchoolClass::first();
+        $students = Student::where('class_id', $class->id)->where('status', 'aktif')->take(2)->get();
+        $this->assertCount(2, $students);
+
+        $date = '2026-12-15';
+
+        // 1. Halaman input harian dapat diakses
+        $pageResponse = $this->actingAs($guru)->get(route('attendance.daily', [
+            'class_id' => $class->id,
+            'date' => $date,
+        ]));
+        $pageResponse->assertStatus(200);
+        $pageResponse->assertSee('Input Presensi Harian');
+        $pageResponse->assertSee($students[0]->name);
+
+        // 2. Simpan presensi harian
+        $saveResponse = $this->actingAs($guru)->post(route('attendance.daily.save'), [
+            'class_id' => $class->id,
+            'date' => $date,
+            'attendance' => [
+                $students[0]->id => ['status' => 'hadir', 'notes' => null],
+                $students[1]->id => ['status' => 'sakit', 'notes' => 'Demam tinggi'],
+            ],
+        ]);
+        $saveResponse->assertSessionHas('success');
+
+        $record0 = AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->first();
+        $record1 = AttendanceRecord::where('student_id', $students[1]->id)->whereDate('date', $date)->first();
+        $this->assertNotNull($record0);
+        $this->assertEquals('hadir', $record0->status);
+        $this->assertNotNull($record1);
+        $this->assertEquals('sakit', $record1->status);
+        $this->assertEquals('Demam tinggi', $record1->notes);
+
+        // 3. Perbarui status di tanggal yang sama (tidak duplikat)
+        $this->actingAs($guru)->post(route('attendance.daily.save'), [
+            'class_id' => $class->id,
+            'date' => $date,
+            'attendance' => [
+                $students[0]->id => ['status' => 'terlambat', 'notes' => 'Telat 10 menit'],
+                $students[1]->id => ['status' => 'izin', 'notes' => 'Urusan keluarga'],
+            ],
+        ])->assertSessionHas('success');
+
+        $this->assertEquals(1, AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->count());
+        $this->assertEquals('terlambat', AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->first()->status);
+        $this->assertEquals('izin', AttendanceRecord::where('student_id', $students[1]->id)->whereDate('date', $date)->first()->status);
+
+        // 4. Halaman matriks rekap harian dapat diakses
+        $recapResponse = $this->actingAs($guru)->get(route('attendance.daily.recap', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $recapResponse->assertStatus(200);
+        $recapResponse->assertSee('Matriks Presensi Harian');
+
+        // 5. Sinkronisasi ke rekap bulanan
+        $syncResponse = $this->actingAs($guru)->post(route('attendance.daily.sync'), [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]);
+        $syncResponse->assertSessionHas('success');
+        $this->assertDatabaseHas('monthly_attendances', [
+            'student_id' => $students[0]->id,
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+            'hadir' => 1,
+            'sakit' => 0,
+            'izin' => 0,
+            'alpa' => 0,
+        ]);
+        $this->assertDatabaseHas('monthly_attendances', [
+            'student_id' => $students[1]->id,
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+            'hadir' => 0,
+            'izin' => 1,
+        ]);
+
+        // 6. Export Excel/CSV harian
+        $exportResponse = $this->actingAs($guru)->get(route('attendance.daily.export', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $exportResponse->assertStatus(200);
+        $exportResponse->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
     public function test_public_nisn_portal_search(): void
     {
         $student = Student::first();

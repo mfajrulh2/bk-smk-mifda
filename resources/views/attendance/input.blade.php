@@ -43,6 +43,28 @@
     }
 }">
 
+    <!-- Switcher Mode Presensi -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
+            <a href="{{ route('attendance.daily', ['class_id' => $selectedClass?->id]) }}"
+               class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center gap-1.5">
+                <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+                <span>Input Harian</span>
+            </a>
+            <a href="{{ route('attendance.input', ['class_id' => $selectedClass?->id, 'month' => $month, 'year' => $year]) }}"
+               class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-xs flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                <span>Input Rekap Bulanan</span>
+            </a>
+        </div>
+
+        <a href="{{ route('attendance.recap', ['class_id' => $selectedClass?->id, 'month' => $month, 'year' => $year]) }}"
+           class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs">
+            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Lihat Rekap Bulanan</span>
+        </a>
+    </div>
+
     <!-- Filter Bagian Atas: Pilihan Kelas, Bulan, Tahun, dan Hari Efektif -->
     <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <form action="{{ route('attendance.input') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">

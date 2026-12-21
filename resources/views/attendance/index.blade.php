@@ -87,6 +87,12 @@
                 </div>
 
                 <div class="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <a href="{{ route('attendance.daily', ['class_id' => $c->id]) }}"
+                       class="py-2 px-3 bg-navy-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1">
+                        <i data-lucide="calendar-check" class="w-3.5 h-3.5"></i>
+                        <span>Harian</span>
+                    </a>
+
                     <a href="{{ route('attendance.input', ['class_id' => $c->id, 'month' => $month, 'year' => $year]) }}"
                        class="flex-1 py-2 px-3 text-center bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center gap-1.5">
                         <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>

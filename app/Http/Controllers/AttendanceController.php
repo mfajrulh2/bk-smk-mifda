@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AttendanceRecord;
 use App\Models\MonthlyAttendance;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
@@ -50,6 +51,347 @@ class AttendanceController extends Controller
         }
 
         return view('attendance.index', compact('classes', 'month', 'year', 'statsPerClass'));
+    }
+
+    public function daily(Request $request)
+    {
+        $classes = SchoolClass::with('homeroomTeacher')->get();
+        $classId = $request->input('class_id', $classes->first()?->id);
+        $date = $request->input('date', Carbon::today()->format('Y-m-d'));
+
+        try {
+            $dateObj = Carbon::parse($date);
+            $date = $dateObj->format('Y-m-d');
+        } catch (\Throwable $e) {
+            $dateObj = Carbon::today();
+            $date = $dateObj->format('Y-m-d');
+        }
+
+        $selectedClass = $classId ? SchoolClass::with('homeroomTeacher')->find($classId) : $classes->first();
+
+        if ($selectedClass) {
+            $students = Student::where('class_id', $selectedClass->id)
+                ->where('status', 'aktif')
+                ->orderBy('name')
+                ->get();
+
+            $existingRecords = AttendanceRecord::where('class_id', $selectedClass->id)
+                ->whereDate('date', $date)
+                ->get()
+                ->keyBy('student_id');
+        } else {
+            $students = collect();
+            $existingRecords = collect();
+        }
+
+        $alreadyRecorded = $existingRecords->isNotEmpty();
+
+        return view('attendance.daily', compact(
+            'classes',
+            'selectedClass',
+            'date',
+            'dateObj',
+            'students',
+            'existingRecords',
+            'alreadyRecorded'
+        ));
+    }
+
+    public function saveDaily(Request $request)
+    {
+        $request->validate([
+            'class_id' => 'required|exists:classes,id',
+            'date' => 'required|date',
+            'attendance' => 'required|array',
+            'attendance.*.status' => 'required|in:hadir,sakit,izin,alpa,terlambat',
+            'attendance.*.notes' => 'nullable|string|max:255',
+        ]);
+
+        $classId = (int) $request->input('class_id');
+        $date = Carbon::parse($request->input('date'))->format('Y-m-d');
+        $entries = $request->input('attendance');
+        $userId = Auth::id();
+
+        $selectedClass = SchoolClass::findOrFail($classId);
+        $formattedDate = Carbon::parse($date)->translatedFormat('d F Y');
+
+        $counts = [
+            'hadir' => 0,
+            'sakit' => 0,
+            'izin' => 0,
+            'alpa' => 0,
+            'terlambat' => 0,
+        ];
+
+        $validStudentIds = Student::where('class_id', $classId)
+            ->pluck('id')
+            ->all();
+
+        foreach ($entries as $studentId => $data) {
+            $studentId = (int) $studentId;
+            if (!in_array($studentId, $validStudentIds, true)) {
+                continue;
+            }
+
+            $status = $data['status'] ?? 'hadir';
+            $notes = $data['notes'] ?? null;
+
+            $existing = AttendanceRecord::where('student_id', $studentId)
+                ->whereDate('date', $date)
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'class_id' => $classId,
+                    'status' => $status,
+                    'notes' => $notes,
+                    'recorded_by' => $userId,
+                ]);
+            } else {
+                AttendanceRecord::create([
+                    'student_id' => $studentId,
+                    'class_id' => $classId,
+                    'date' => $date,
+                    'status' => $status,
+                    'notes' => $notes,
+                    'recorded_by' => $userId,
+                ]);
+            }
+
+            if (isset($counts[$status])) {
+                $counts[$status]++;
+            }
+        }
+
+        return redirect()->route('attendance.daily', [
+            'class_id' => $classId,
+            'date' => $date,
+        ])->with('success', "Presensi harian kelas {$selectedClass->name} tanggal {$formattedDate} berhasil disimpan! (H: {$counts['hadir']}, T: {$counts['terlambat']}, S: {$counts['sakit']}, I: {$counts['izin']}, A: {$counts['alpa']})");
+    }
+
+    public function dailyRecap(Request $request)
+    {
+        $classes = SchoolClass::with('homeroomTeacher')->get();
+        $classId = $request->input('class_id', $classes->first()?->id);
+        $month = (int) $request->input('month', Carbon::now()->month);
+        $year = (int) $request->input('year', Carbon::now()->year);
+
+        $selectedClass = $classId ? SchoolClass::with('homeroomTeacher')->find($classId) : $classes->first();
+
+        $daysInMonth = Carbon::createFromDate($year, $month, 1)->daysInMonth;
+        $students = collect();
+        $matrix = [];
+        $summaryData = [];
+        $recordedDates = [];
+
+        if ($selectedClass) {
+            $students = Student::where('class_id', $selectedClass->id)
+                ->where('status', 'aktif')
+                ->orderBy('name')
+                ->get();
+
+            $records = AttendanceRecord::where('class_id', $selectedClass->id)
+                ->whereMonth('date', $month)
+                ->whereYear('date', $year)
+                ->get();
+
+            foreach ($records as $rec) {
+                $day = (int) Carbon::parse($rec->date)->day;
+                $matrix[$rec->student_id][$day] = $rec;
+                $recordedDates[$day] = true;
+            }
+            ksort($recordedDates);
+            $recordedDates = array_keys($recordedDates);
+            $totalRecordedDays = count($recordedDates);
+
+            foreach ($students as $student) {
+                $studentRecords = $records->where('student_id', $student->id);
+                $hadir = $studentRecords->where('status', 'hadir')->count();
+                $terlambat = $studentRecords->where('status', 'terlambat')->count();
+                $sakit = $studentRecords->where('status', 'sakit')->count();
+                $izin = $studentRecords->where('status', 'izin')->count();
+                $alpa = $studentRecords->where('status', 'alpa')->count();
+                $total = $studentRecords->count();
+
+                $pct = $total > 0 ? round((($hadir + $terlambat) / $total) * 100, 1) : 0;
+
+                $summaryData[$student->id] = [
+                    'hadir' => $hadir,
+                    'terlambat' => $terlambat,
+                    'sakit' => $sakit,
+                    'izin' => $izin,
+                    'alpa' => $alpa,
+                    'total' => $total,
+                    'percentage' => $pct,
+                ];
+            }
+        } else {
+            $totalRecordedDays = 0;
+        }
+
+        return view('attendance.daily-recap', compact(
+            'classes',
+            'selectedClass',
+            'month',
+            'year',
+            'daysInMonth',
+            'students',
+            'matrix',
+            'summaryData',
+            'recordedDates',
+            'totalRecordedDays'
+        ));
+    }
+
+    public function syncDailyToMonthly(Request $request)
+    {
+        $request->validate([
+            'class_id' => 'required|exists:classes,id',
+            'month' => 'required|integer|between:1,12',
+            'year' => 'required|integer|min:2020|max:2035',
+        ]);
+
+        $classId = (int) $request->input('class_id');
+        $month = (int) $request->input('month');
+        $year = (int) $request->input('year');
+        $userId = Auth::id();
+
+        $selectedClass = SchoolClass::findOrFail($classId);
+        $monthName = Carbon::createFromDate($year, $month, 1)->translatedFormat('F');
+
+        $records = AttendanceRecord::where('class_id', $classId)
+            ->whereMonth('date', $month)
+            ->whereYear('date', $year)
+            ->get();
+
+        if ($records->isEmpty()) {
+            return redirect()->route('attendance.daily.recap', [
+                'class_id' => $classId,
+                'month' => $month,
+                'year' => $year,
+            ])->with('error', "Belum ada data presensi harian untuk kelas {$selectedClass->name} pada {$monthName} {$year} yang bisa disinkronkan.");
+        }
+
+        $distinctDays = $records->map(fn ($r) => Carbon::parse($r->date)->format('Y-m-d'))->unique()->count();
+        $students = Student::where('class_id', $classId)->where('status', 'aktif')->get();
+
+        foreach ($students as $student) {
+            $sr = $records->where('student_id', $student->id);
+            $sakit = $sr->where('status', 'sakit')->count();
+            $izin = $sr->where('status', 'izin')->count();
+            $alpa = $sr->where('status', 'alpa')->count();
+            $terlambat = $sr->where('status', 'terlambat')->count();
+            $hadir = $sr->where('status', 'hadir')->count() + $terlambat;
+            $effective = max($distinctDays, $hadir + $sakit + $izin + $alpa);
+
+            $notes = $terlambat > 0 ? "Termasuk {$terlambat}x terlambat (sinkron harian)" : 'Disinkronkan dari presensi harian';
+
+            MonthlyAttendance::updateOrCreate(
+                [
+                    'student_id' => $student->id,
+                    'month' => $month,
+                    'year' => $year,
+                ],
+                [
+                    'class_id' => $classId,
+                    'effective_days' => $effective,
+                    'hadir' => $hadir,
+                    'sakit' => $sakit,
+                    'izin' => $izin,
+                    'alpa' => $alpa,
+                    'notes' => $notes,
+                    'recorded_by' => $userId,
+                ]
+            );
+        }
+
+        return redirect()->route('attendance.recap', [
+            'class_id' => $classId,
+            'month' => $month,
+            'year' => $year,
+        ])->with('success', "Data presensi harian kelas {$selectedClass->name} ({$monthName} {$year}, {$distinctDays} hari terinput) berhasil disinkronkan ke Rekap Bulanan!");
+    }
+
+    public function exportDailyExcel(Request $request)
+    {
+        $classId = $request->input('class_id');
+        $month = (int) $request->input('month', Carbon::now()->month);
+        $year = (int) $request->input('year', Carbon::now()->year);
+
+        $class = SchoolClass::findOrFail($classId);
+        $school = SchoolSetting::getSettings();
+        $monthName = Carbon::createFromDate($year, $month, 1)->translatedFormat('F');
+        $daysInMonth = Carbon::createFromDate($year, $month, 1)->daysInMonth;
+
+        $students = Student::where('class_id', $class->id)->where('status', 'aktif')->orderBy('name')->get();
+        $records = AttendanceRecord::where('class_id', $class->id)
+            ->whereMonth('date', $month)
+            ->whereYear('date', $year)
+            ->get();
+
+        $matrix = [];
+        foreach ($records as $rec) {
+            $day = (int) Carbon::parse($rec->date)->day;
+            $matrix[$rec->student_id][$day] = $rec->status;
+        }
+
+        $filename = "Rekap_Presensi_Harian_{$class->name}_{$monthName}_{$year}.csv";
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        $statusCodeMap = [
+            'hadir' => 'H',
+            'terlambat' => 'T',
+            'sakit' => 'S',
+            'izin' => 'I',
+            'alpa' => 'A',
+        ];
+
+        $callback = function () use ($students, $records, $matrix, $class, $monthName, $year, $daysInMonth, $school, $statusCodeMap) {
+            $handle = fopen('php://output', 'w');
+            fputs($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [$school->school_name]);
+            fputcsv($handle, ["REKAPITULASI PRESENSI HARIAN SISWA KELAS {$class->name}"]);
+            fputcsv($handle, ["Bulan: {$monthName} {$year}"]);
+            fputcsv($handle, ['Keterangan: H = Hadir, T = Terlambat, S = Sakit, I = Izin, A = Alpa']);
+            fputcsv($handle, []);
+
+            $headerRow = ['No', 'NISN', 'Nama Siswa', 'L/P'];
+            for ($d = 1; $d <= $daysInMonth; $d++) {
+                $headerRow[] = $d;
+            }
+            $headerRow = array_merge($headerRow, ['H', 'T', 'S', 'I', 'A', '% Hadir']);
+            fputcsv($handle, $headerRow);
+
+            $no = 1;
+            foreach ($students as $student) {
+                $row = [$no++, $student->nisn, $student->name, $student->gender];
+                for ($d = 1; $d <= $daysInMonth; $d++) {
+                    $st = $matrix[$student->id][$d] ?? null;
+                    $row[] = $st ? ($statusCodeMap[$st] ?? '-') : '';
+                }
+
+                $sr = $records->where('student_id', $student->id);
+                $h = $sr->where('status', 'hadir')->count();
+                $t = $sr->where('status', 'terlambat')->count();
+                $s = $sr->where('status', 'sakit')->count();
+                $i = $sr->where('status', 'izin')->count();
+                $a = $sr->where('status', 'alpa')->count();
+                $total = $sr->count();
+                $pct = $total > 0 ? round((($h + $t) / $total) * 100, 1) . '%' : '0%';
+
+                $row = array_merge($row, [$h, $t, $s, $i, $a, $pct]);
+                fputcsv($handle, $row);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function input(Request $request)

@@ -80,6 +80,11 @@ Route::middleware('auth')->group(function () {
         // Presensi / Kehadiran
         Route::prefix('attendance')->name('attendance.')->group(function () {
             Route::get('/', [AttendanceController::class, 'index'])->name('index');
+            Route::get('/daily', [AttendanceController::class, 'daily'])->name('daily');
+            Route::post('/daily', [AttendanceController::class, 'saveDaily'])->name('daily.save');
+            Route::get('/daily/recap', [AttendanceController::class, 'dailyRecap'])->name('daily.recap');
+            Route::post('/daily/sync-monthly', [AttendanceController::class, 'syncDailyToMonthly'])->name('daily.sync');
+            Route::get('/daily/export-excel', [AttendanceController::class, 'exportDailyExcel'])->name('daily.export');
             Route::get('/input', [AttendanceController::class, 'input'])->name('input');
             Route::post('/save', [AttendanceController::class, 'save'])->name('save');
             Route::get('/recap', [AttendanceController::class, 'recap'])->name('recap');
