@@ -103,14 +103,10 @@
                     </p>
                 </div>
 
-                <div class="mt-6 pt-4 border-t border-slate-100 grid grid-cols-5 gap-2 text-center text-xs">
+                <div class="mt-6 pt-4 border-t border-slate-100 grid grid-cols-4 gap-2 text-center text-xs">
                     <div class="p-2 bg-emerald-50 rounded-xl">
                         <p class="font-black text-emerald-800 text-base">{{ $att['hadir'] }}</p>
                         <p class="text-emerald-700 text-[10px] font-semibold">Hadir</p>
-                    </div>
-                    <div class="p-2 bg-amber-50 rounded-xl">
-                        <p class="font-black text-amber-800 text-base">{{ $att['terlambat'] }}</p>
-                        <p class="text-amber-700 text-[10px] font-semibold">Telat</p>
                     </div>
                     <div class="p-2 bg-blue-50 rounded-xl">
                         <p class="font-black text-blue-800 text-base">{{ $att['sakit'] }}</p>

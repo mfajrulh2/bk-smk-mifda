@@ -114,7 +114,6 @@
         <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
             <span>Legenda:</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-emerald-100 text-emerald-800 inline-flex items-center justify-center font-bold">H</span> Hadir</span>
-            <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-amber-100 text-amber-800 inline-flex items-center justify-center font-bold">T</span> Terlambat</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-blue-100 text-blue-800 inline-flex items-center justify-center font-bold">S</span> Sakit</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-purple-100 text-purple-800 inline-flex items-center justify-center font-bold">I</span> Izin</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-rose-100 text-rose-800 inline-flex items-center justify-center font-bold">A</span> Alpa</span>
@@ -136,14 +135,13 @@
                             @endphp
                             <th class="py-2 px-1 text-center border-r border-slate-200/70 min-w-[26px] {{ $isSunday ? 'bg-rose-50 text-rose-500' : '' }}">
                                 <a href="{{ route('attendance.daily', ['class_id' => $selectedClass->id, 'date' => $dFormatted]) }}"
-                                   title="Input/edit tanggal {{ $dCarbon->translatedFormat('d F Y') }}"
+                                   title="Input/edit tanggal {{ $dCarbon->translatedFormat('l, d F Y') }}"
                                    class="hover:underline block">
                                     {{ $d }}
                                 </a>
                             </th>
                         @endfor
                         <th class="py-2.5 px-2 text-center bg-emerald-50 text-emerald-800 border-l border-slate-200">H</th>
-                        <th class="py-2.5 px-2 text-center bg-amber-50 text-amber-800">T</th>
                         <th class="py-2.5 px-2 text-center bg-blue-50 text-blue-800">S</th>
                         <th class="py-2.5 px-2 text-center bg-purple-50 text-purple-800">I</th>
                         <th class="py-2.5 px-2 text-center bg-rose-50 text-rose-800">A</th>
@@ -154,14 +152,14 @@
                     @php
                         $badgeMap = [
                             'hadir' => ['code' => 'H', 'cls' => 'bg-emerald-100 text-emerald-800'],
-                            'terlambat' => ['code' => 'T', 'cls' => 'bg-amber-100 text-amber-800'],
+                            'terlambat' => ['code' => 'H', 'cls' => 'bg-emerald-100 text-emerald-800'],
                             'sakit' => ['code' => 'S', 'cls' => 'bg-blue-100 text-blue-800'],
                             'izin' => ['code' => 'I', 'cls' => 'bg-purple-100 text-purple-800'],
                             'alpa' => ['code' => 'A', 'cls' => 'bg-rose-100 text-rose-800'],
                         ];
                     @endphp
                     @forelse($students as $idx => $student)
-                        @php $sum = $summaryData[$student->id] ?? ['hadir' => 0, 'terlambat' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'percentage' => 0]; @endphp
+                        @php $sum = $summaryData[$student->id] ?? ['hadir' => 0, 'sakit' => 0, 'izin' => 0, 'alpa' => 0, 'percentage' => 0]; @endphp
                         <tr class="hover:bg-slate-50 transition-colors">
                             <td class="py-2 px-2.5 text-center font-semibold text-slate-400 border-r border-slate-200 sticky left-0 bg-white z-10">
                                 {{ $idx + 1 }}
@@ -187,7 +185,6 @@
                                 </td>
                             @endfor
                             <td class="py-2 px-2 text-center font-bold text-emerald-700 bg-emerald-50/40 border-l border-slate-200">{{ $sum['hadir'] }}</td>
-                            <td class="py-2 px-2 text-center font-bold text-amber-700 bg-amber-50/40">{{ $sum['terlambat'] }}</td>
                             <td class="py-2 px-2 text-center font-bold text-blue-700 bg-blue-50/40">{{ $sum['sakit'] }}</td>
                             <td class="py-2 px-2 text-center font-bold text-purple-700 bg-purple-50/40">{{ $sum['izin'] }}</td>
                             <td class="py-2 px-2 text-center font-bold text-rose-700 bg-rose-50/40">{{ $sum['alpa'] }}</td>
@@ -197,7 +194,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $daysInMonth + 8 }}" class="py-12 text-center text-slate-400 text-sm">
+                            <td colspan="{{ $daysInMonth + 7 }}" class="py-12 text-center text-slate-400 text-sm">
                                 Belum ada siswa yang terdaftar di kelas ini.
                             </td>
                         </tr>

@@ -58,7 +58,8 @@
                 <h3 class="text-2xl font-black text-emerald-600 mt-1">{{ $attendanceRateToday }}%</h3>
                 <p class="text-xs text-slate-500 mt-1">
                     <span class="text-emerald-700 font-semibold">{{ $todayHadir }} Hadir</span> &bull; 
-                    <span class="text-amber-700 font-semibold">{{ $todayTerlambat }} Telat</span> &bull; 
+                    <span class="text-blue-700 font-semibold">{{ $todaySakit }} Sakit</span> &bull; 
+                    <span class="text-purple-700 font-semibold">{{ $todayIzin }} Izin</span> &bull; 
                     <span class="text-rose-700 font-semibold">{{ $todayAlpa }} Alpa</span>
                 </p>
             </div>
@@ -100,7 +101,7 @@
             <div class="flex items-center justify-between mb-4">
                 <div>
                     <h3 class="font-bold text-slate-800 text-base">Tren Presensi 7 Hari Terakhir</h3>
-                    <p class="text-xs text-slate-500">Jumlah siswa hadir (termasuk terlambat) vs tidak hadir (S/I/A)</p>
+                    <p class="text-xs text-slate-500">Jumlah siswa hadir (H) vs tidak hadir (S/I/A)</p>
                 </div>
                 <a href="{{ route('attendance.recap') }}" class="text-xs font-semibold text-emerald-600 hover:underline">
                     Lihat Rekap Lengkap &rarr;

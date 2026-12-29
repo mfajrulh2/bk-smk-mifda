@@ -107,18 +107,17 @@ class Student extends Model
 
         $records = $this->attendanceRecords;
         $total = $records->count();
-        $hadir = $records->where('status', 'hadir')->count();
-        $terlambat = $records->where('status', 'terlambat')->count();
+        $hadir = $records->whereIn('status', ['hadir', 'terlambat'])->count();
         $sakit = $records->where('status', 'sakit')->count();
         $izin = $records->where('status', 'izin')->count();
         $alpa = $records->where('status', 'alpa')->count();
 
-        $percentage = $total > 0 ? round((($hadir + ($terlambat * 0.5)) / $total) * 100, 1) : 100;
+        $percentage = $total > 0 ? round(($hadir / $total) * 100, 1) : 100;
 
         return [
             'total' => $total,
             'hadir' => $hadir,
-            'terlambat' => $terlambat,
+            'terlambat' => 0,
             'sakit' => $sakit,
             'izin' => $izin,
             'alpa' => $alpa,

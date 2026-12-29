@@ -137,14 +137,10 @@
                 </span>
             </div>
 
-            <div class="grid grid-cols-5 gap-2 text-center text-xs">
+            <div class="grid grid-cols-4 gap-2 text-center text-xs">
                 <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-100">
                     <p class="font-extrabold text-emerald-800 text-lg">{{ $att['hadir'] }}</p>
                     <p class="text-emerald-700 text-[10px] font-semibold mt-0.5">Hadir</p>
-                </div>
-                <div class="p-3 bg-amber-50 rounded-xl border border-amber-100">
-                    <p class="font-extrabold text-amber-800 text-lg">{{ $att['terlambat'] }}</p>
-                    <p class="text-amber-700 text-[10px] font-semibold mt-0.5">Telat</p>
                 </div>
                 <div class="p-3 bg-blue-50 rounded-xl border border-blue-100">
                     <p class="font-extrabold text-blue-800 text-lg">{{ $att['sakit'] }}</p>

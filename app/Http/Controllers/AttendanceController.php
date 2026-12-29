@@ -103,7 +103,7 @@ class AttendanceController extends Controller
             'class_id' => 'required|exists:classes,id',
             'date' => 'required|date',
             'attendance' => 'required|array',
-            'attendance.*.status' => 'required|in:hadir,sakit,izin,alpa,terlambat',
+            'attendance.*.status' => 'required|in:hadir,sakit,izin,alpa',
             'attendance.*.notes' => 'nullable|string|max:255',
         ]);
 
@@ -113,14 +113,13 @@ class AttendanceController extends Controller
         $userId = Auth::id();
 
         $selectedClass = SchoolClass::findOrFail($classId);
-        $formattedDate = Carbon::parse($date)->translatedFormat('d F Y');
+        $formattedDate = Carbon::parse($date)->translatedFormat('l, d F Y');
 
         $counts = [
             'hadir' => 0,
             'sakit' => 0,
             'izin' => 0,
             'alpa' => 0,
-            'terlambat' => 0,
         ];
 
         $validStudentIds = Student::where('class_id', $classId)
@@ -166,7 +165,7 @@ class AttendanceController extends Controller
         return redirect()->route('attendance.daily', [
             'class_id' => $classId,
             'date' => $date,
-        ])->with('success', "Presensi harian kelas {$selectedClass->name} tanggal {$formattedDate} berhasil disimpan! (H: {$counts['hadir']}, T: {$counts['terlambat']}, S: {$counts['sakit']}, I: {$counts['izin']}, A: {$counts['alpa']})");
+        ])->with('success', "Presensi harian kelas {$selectedClass->name} tanggal {$formattedDate} berhasil disimpan! (H: {$counts['hadir']}, S: {$counts['sakit']}, I: {$counts['izin']}, A: {$counts['alpa']})");
     }
 
     public function dailyRecap(Request $request)
@@ -206,18 +205,16 @@ class AttendanceController extends Controller
 
             foreach ($students as $student) {
                 $studentRecords = $records->where('student_id', $student->id);
-                $hadir = $studentRecords->where('status', 'hadir')->count();
-                $terlambat = $studentRecords->where('status', 'terlambat')->count();
+                $hadir = $studentRecords->whereIn('status', ['hadir', 'terlambat'])->count();
                 $sakit = $studentRecords->where('status', 'sakit')->count();
                 $izin = $studentRecords->where('status', 'izin')->count();
                 $alpa = $studentRecords->where('status', 'alpa')->count();
                 $total = $studentRecords->count();
 
-                $pct = $total > 0 ? round((($hadir + $terlambat) / $total) * 100, 1) : 0;
+                $pct = $total > 0 ? round(($hadir / $total) * 100, 1) : 0;
 
                 $summaryData[$student->id] = [
                     'hadir' => $hadir,
-                    'terlambat' => $terlambat,
                     'sakit' => $sakit,
                     'izin' => $izin,
                     'alpa' => $alpa,
@@ -280,11 +277,10 @@ class AttendanceController extends Controller
             $sakit = $sr->where('status', 'sakit')->count();
             $izin = $sr->where('status', 'izin')->count();
             $alpa = $sr->where('status', 'alpa')->count();
-            $terlambat = $sr->where('status', 'terlambat')->count();
-            $hadir = $sr->where('status', 'hadir')->count() + $terlambat;
+            $hadir = $sr->whereIn('status', ['hadir', 'terlambat'])->count();
             $effective = max($distinctDays, $hadir + $sakit + $izin + $alpa);
 
-            $notes = $terlambat > 0 ? "Termasuk {$terlambat}x terlambat (sinkron harian)" : 'Disinkronkan dari presensi harian';
+            $notes = 'Disinkronkan dari presensi harian';
 
             MonthlyAttendance::updateOrCreate(
                 [
@@ -344,7 +340,7 @@ class AttendanceController extends Controller
 
         $statusCodeMap = [
             'hadir' => 'H',
-            'terlambat' => 'T',
+            'terlambat' => 'H',
             'sakit' => 'S',
             'izin' => 'I',
             'alpa' => 'A',
@@ -357,14 +353,14 @@ class AttendanceController extends Controller
             fputcsv($handle, [$school->school_name]);
             fputcsv($handle, ["REKAPITULASI PRESENSI HARIAN SISWA KELAS {$class->name}"]);
             fputcsv($handle, ["Bulan: {$monthName} {$year}"]);
-            fputcsv($handle, ['Keterangan: H = Hadir, T = Terlambat, S = Sakit, I = Izin, A = Alpa']);
+            fputcsv($handle, ['Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa']);
             fputcsv($handle, []);
 
             $headerRow = ['No', 'NISN', 'Nama Siswa', 'L/P'];
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $headerRow[] = $d;
             }
-            $headerRow = array_merge($headerRow, ['H', 'T', 'S', 'I', 'A', '% Hadir']);
+            $headerRow = array_merge($headerRow, ['H', 'S', 'I', 'A', '% Hadir']);
             fputcsv($handle, $headerRow);
 
             $no = 1;
@@ -376,15 +372,14 @@ class AttendanceController extends Controller
                 }
 
                 $sr = $records->where('student_id', $student->id);
-                $h = $sr->where('status', 'hadir')->count();
-                $t = $sr->where('status', 'terlambat')->count();
+                $h = $sr->whereIn('status', ['hadir', 'terlambat'])->count();
                 $s = $sr->where('status', 'sakit')->count();
                 $i = $sr->where('status', 'izin')->count();
                 $a = $sr->where('status', 'alpa')->count();
                 $total = $sr->count();
-                $pct = $total > 0 ? round((($h + $t) / $total) * 100, 1) . '%' : '0%';
+                $pct = $total > 0 ? round(($h / $total) * 100, 1) . '%' : '0%';
 
-                $row = array_merge($row, [$h, $t, $s, $i, $a, $pct]);
+                $row = array_merge($row, [$h, $s, $i, $a, $pct]);
                 fputcsv($handle, $row);
             }
 

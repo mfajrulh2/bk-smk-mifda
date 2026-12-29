@@ -127,8 +127,20 @@ class SchoolManagementTest extends TestCase
         $pageResponse->assertStatus(200);
         $pageResponse->assertSee('Input Presensi Harian');
         $pageResponse->assertSee($students[0]->name);
+        $pageResponse->assertSee('Selasa, 15 Desember 2026');
+        $pageResponse->assertDontSee('Terlambat (T)');
 
-        // 2. Simpan presensi harian
+        // 2. Pastikan status 'terlambat' ditolak validasi
+        $invalidResponse = $this->actingAs($guru)->post(route('attendance.daily.save'), [
+            'class_id' => $class->id,
+            'date' => $date,
+            'attendance' => [
+                $students[0]->id => ['status' => 'terlambat', 'notes' => 'Telat'],
+            ],
+        ]);
+        $invalidResponse->assertSessionHasErrors('attendance.' . $students[0]->id . '.status');
+
+        // 3. Simpan presensi harian (H, S, I, A)
         $saveResponse = $this->actingAs($guru)->post(route('attendance.daily.save'), [
             'class_id' => $class->id,
             'date' => $date,
@@ -147,21 +159,21 @@ class SchoolManagementTest extends TestCase
         $this->assertEquals('sakit', $record1->status);
         $this->assertEquals('Demam tinggi', $record1->notes);
 
-        // 3. Perbarui status di tanggal yang sama (tidak duplikat)
+        // 4. Perbarui status di tanggal yang sama (tidak duplikat)
         $this->actingAs($guru)->post(route('attendance.daily.save'), [
             'class_id' => $class->id,
             'date' => $date,
             'attendance' => [
-                $students[0]->id => ['status' => 'terlambat', 'notes' => 'Telat 10 menit'],
+                $students[0]->id => ['status' => 'hadir', 'notes' => 'Hadir tepat waktu'],
                 $students[1]->id => ['status' => 'izin', 'notes' => 'Urusan keluarga'],
             ],
         ])->assertSessionHas('success');
 
         $this->assertEquals(1, AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->count());
-        $this->assertEquals('terlambat', AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->first()->status);
+        $this->assertEquals('hadir', AttendanceRecord::where('student_id', $students[0]->id)->whereDate('date', $date)->first()->status);
         $this->assertEquals('izin', AttendanceRecord::where('student_id', $students[1]->id)->whereDate('date', $date)->first()->status);
 
-        // 4. Halaman matriks rekap harian dapat diakses
+        // 5. Halaman matriks rekap harian dapat diakses
         $recapResponse = $this->actingAs($guru)->get(route('attendance.daily.recap', [
             'class_id' => $class->id,
             'month' => 12,
@@ -169,8 +181,10 @@ class SchoolManagementTest extends TestCase
         ]));
         $recapResponse->assertStatus(200);
         $recapResponse->assertSee('Matriks Presensi Harian');
+        $recapResponse->assertSee('Desember 2026');
+        $recapResponse->assertDontSee('Terlambat');
 
-        // 5. Sinkronisasi ke rekap bulanan
+        // 6. Sinkronisasi ke rekap bulanan
         $syncResponse = $this->actingAs($guru)->post(route('attendance.daily.sync'), [
             'class_id' => $class->id,
             'month' => 12,

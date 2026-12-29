@@ -9,7 +9,7 @@
         @foreach($students as $student)
             @php
                 $rec = $existingRecords->get($student->id);
-                $st = $rec ? $rec->status : 'hadir';
+                $st = $rec ? ($rec->status === 'terlambat' ? 'hadir' : $rec->status) : 'hadir';
             @endphp
             '{{ $student->id }}': '{{ $st }}',
         @endforeach
@@ -32,7 +32,7 @@
     attendancePct() {
         const total = this.totalStudents();
         if (total === 0) return 0;
-        const present = this.countBy('hadir') + this.countBy('terlambat');
+        const present = this.countBy('hadir');
         return Math.round((present / total) * 100);
     }
 }">
@@ -94,14 +94,10 @@
 
     @if($selectedClass)
     <!-- Ringkasan Live -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs text-center">
             <p class="text-[11px] font-bold uppercase text-slate-400">Hadir (H)</p>
             <p class="text-xl font-black text-emerald-600 mt-0.5" x-text="countBy('hadir')">0</p>
-        </div>
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs text-center">
-            <p class="text-[11px] font-bold uppercase text-slate-400">Terlambat (T)</p>
-            <p class="text-xl font-black text-amber-600 mt-0.5" x-text="countBy('terlambat')">0</p>
         </div>
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs text-center">
             <p class="text-[11px] font-bold uppercase text-slate-400">Sakit (S)</p>
@@ -115,7 +111,7 @@
             <p class="text-[11px] font-bold uppercase text-slate-400">Alpa (A)</p>
             <p class="text-xl font-black text-rose-600 mt-0.5" x-text="countBy('alpa')">0</p>
         </div>
-        <div class="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200/80 shadow-2xs text-center">
+        <div class="bg-emerald-50 p-3.5 rounded-2xl border border-emerald-200/80 shadow-2xs text-center col-span-2 sm:col-span-2 lg:col-span-1">
             <p class="text-[11px] font-bold uppercase text-emerald-700">% Hadir</p>
             <p class="text-xl font-black text-emerald-800 mt-0.5" x-text="attendancePct() + '%'">0%</p>
         </div>
@@ -171,7 +167,7 @@
             <div class="px-5 py-3 bg-emerald-50/50 border-b border-emerald-100/60 text-xs text-emerald-800 flex items-center gap-2">
                 <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0"></i>
                 <span>
-                    Pilih status kehadiran untuk tiap siswa: <strong>H</strong> = Hadir, <strong>T</strong> = Terlambat, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa.
+                    Pilih status kehadiran untuk tiap siswa: <strong>H</strong> = Hadir, <strong>S</strong> = Sakit, <strong>I</strong> = Izin, <strong>A</strong> = Alpa.
                     Data harian juga bisa disinkronkan otomatis ke Rekap Bulanan melalui menu <strong>Matriks Rekap Harian</strong>.
                 </span>
             </div>
@@ -215,7 +211,6 @@
                                         @php
                                             $options = [
                                                 'hadir' => ['label' => 'H', 'title' => 'Hadir', 'active' => 'bg-emerald-600 text-white border-emerald-600 shadow-xs', 'idle' => 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'],
-                                                'terlambat' => ['label' => 'T', 'title' => 'Terlambat', 'active' => 'bg-amber-500 text-white border-amber-500 shadow-xs', 'idle' => 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50'],
                                                 'sakit' => ['label' => 'S', 'title' => 'Sakit', 'active' => 'bg-blue-600 text-white border-blue-600 shadow-xs', 'idle' => 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50'],
                                                 'izin' => ['label' => 'I', 'title' => 'Izin', 'active' => 'bg-purple-600 text-white border-purple-600 shadow-xs', 'idle' => 'bg-white text-purple-700 border-purple-200 hover:bg-purple-50'],
                                                 'alpa' => ['label' => 'A', 'title' => 'Alpa', 'active' => 'bg-rose-600 text-white border-rose-600 shadow-xs', 'idle' => 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'],
@@ -262,7 +257,7 @@
             @if($students->isNotEmpty())
                 <div class="p-5 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div class="text-xs text-slate-500">
-                        Menyimpan absensi tanggal <strong class="text-slate-700">{{ $dateObj->translatedFormat('d F Y') }}</strong> untuk <strong class="text-slate-700">{{ $students->count() }} siswa</strong>.
+                        Menyimpan absensi tanggal <strong class="text-slate-700">{{ $dateObj->translatedFormat('l, d F Y') }}</strong> untuk <strong class="text-slate-700">{{ $students->count() }} siswa</strong>.
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
                         <a href="{{ route('attendance.daily.recap', ['class_id' => $selectedClass->id, 'month' => $dateObj->month, 'year' => $dateObj->year]) }}"

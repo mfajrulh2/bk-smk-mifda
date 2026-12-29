@@ -13,7 +13,7 @@ class AttendanceRecord extends Model
         'student_id',
         'class_id',
         'date',
-        'status', // hadir, sakit, izin, alpa, terlambat
+        'status', // hadir, sakit, izin, alpa
         'notes',
         'recorded_by',
     ];

@@ -54,13 +54,13 @@ class DashboardController extends Controller
         // Keep daily fallback variables for view compatibility
         $todayAttendance = AttendanceRecord::whereDate('date', $today)->get();
         $totalRecordedToday = $todayAttendance->count();
-        $todayHadir = $todayAttendance->where('status', 'hadir')->count();
-        $todayTerlambat = $todayAttendance->where('status', 'terlambat')->count();
+        $todayHadir = $todayAttendance->whereIn('status', ['hadir', 'terlambat'])->count();
+        $todayTerlambat = 0;
         $todaySakit = $todayAttendance->where('status', 'sakit')->count();
         $todayIzin = $todayAttendance->where('status', 'izin')->count();
         $todayAlpa = $todayAttendance->where('status', 'alpa')->count();
         $attendanceRateToday = $totalRecordedToday > 0 
-            ? round((($todayHadir + ($todayTerlambat * 0.5)) / $totalRecordedToday) * 100, 1) 
+            ? round(($todayHadir / $totalRecordedToday) * 100, 1) 
             : $attendanceRateThisMonth;
 
         // Violations this month
