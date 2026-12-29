@@ -31,6 +31,8 @@ class SchoolManagementTest extends TestCase
         $response = $this->get('/login');
         $response->assertStatus(200);
         $response->assertSee('E-DISIPLIN SEKOLAH');
+        $response->assertDontSee('Akun Demo Pengujian');
+        $response->assertDontSee('admin123');
     }
 
     public function test_admin_can_login_and_access_dashboard(): void

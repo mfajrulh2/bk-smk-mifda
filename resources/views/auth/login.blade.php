@@ -48,7 +48,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                             <i data-lucide="user" class="w-4 h-4"></i>
                         </div>
-                        <input type="text" name="login" id="login" required value="{{ old('login', 'admin') }}"
+                        <input type="text" name="login" id="login" required value="{{ old('login') }}"
                                class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all text-slate-800"
                                placeholder="Contoh: admin atau 0081234567">
                     </div>
@@ -60,7 +60,7 @@
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                             <i data-lucide="lock" class="w-4 h-4"></i>
                         </div>
-                        <input type="password" name="password" id="password" required value="admin123"
+                        <input type="password" name="password" id="password" required
                                class="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all text-slate-800"
                                placeholder="••••••••">
                     </div>
@@ -82,29 +82,6 @@
                     <span>Masuk Aplikasi</span>
                 </button>
             </form>
-
-            <!-- Demo Account Hints -->
-            <div class="mt-6 pt-5 border-t border-slate-100">
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 text-center">Akun Demo Pengujian:</p>
-                <div class="grid grid-cols-2 gap-2 text-[11px]">
-                    <button type="button" onclick="fillCred('admin', 'admin123')" class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-left transition-colors">
-                        <p class="font-bold text-slate-800">👑 Admin TU</p>
-                        <p class="text-slate-500 text-[10px]">admin / admin123</p>
-                    </button>
-                    <button type="button" onclick="fillCred('guru_bk', 'bk123')" class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-left transition-colors">
-                        <p class="font-bold text-slate-800">🧠 Guru BK</p>
-                        <p class="text-slate-500 text-[10px]">guru_bk / bk123</p>
-                    </button>
-                    <button type="button" onclick="fillCred('wali_kelas', 'guru123')" class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-left transition-colors">
-                        <p class="font-bold text-slate-800">📋 Wali Kelas</p>
-                        <p class="text-slate-500 text-[10px]">wali_kelas / guru123</p>
-                    </button>
-                    <button type="button" onclick="fillCred('siswa1', 'siswa123')" class="p-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg text-left transition-colors">
-                        <p class="font-bold text-slate-800">🎓 Portal Siswa</p>
-                        <p class="text-slate-500 text-[10px]">siswa1 / siswa123</p>
-                    </button>
-                </div>
-            </div>
         </div>
 
         <p class="text-center text-xs text-slate-400 mt-6">
@@ -114,10 +91,6 @@
 
     <script>
         lucide.createIcons();
-        function fillCred(login, pass) {
-            document.getElementById('login').value = login;
-            document.getElementById('password').value = pass;
-        }
     </script>
 </body>
 </html>
