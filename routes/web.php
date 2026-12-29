@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PortalController;
@@ -119,6 +120,18 @@ Route::middleware('auth')->group(function () {
             Route::get('/create', [RestorationController::class, 'create'])->name('create');
             Route::post('/store', [RestorationController::class, 'store'])->name('store');
             Route::delete('/{id}', [RestorationController::class, 'destroy'])->name('destroy');
+        });
+
+        // Layanan Bimbingan Konseling (BK)
+        Route::prefix('counseling')->name('counseling.')->group(function () {
+            Route::get('/', [CounselingController::class, 'index'])->name('index');
+            Route::get('/create', [CounselingController::class, 'create'])->name('create');
+            Route::post('/store', [CounselingController::class, 'store'])->name('store');
+            Route::get('/export/excel', [CounselingController::class, 'exportExcel'])->name('export');
+            Route::get('/{id}', [CounselingController::class, 'show'])->name('show');
+            Route::get('/{id}/edit', [CounselingController::class, 'edit'])->name('edit');
+            Route::put('/{id}', [CounselingController::class, 'update'])->name('update');
+            Route::delete('/{id}', [CounselingController::class, 'destroy'])->name('destroy');
         });
     });
 

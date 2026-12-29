@@ -160,6 +160,12 @@
                         <span>Pemutihan / Konseling</span>
                     </a>
 
+                    <a href="{{ route('counseling.index') }}" 
+                       class="flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-colors {{ request()->routeIs('counseling.*') ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <i data-lucide="heart-handshake" class="w-5 h-5 text-sky-400"></i>
+                        <span>Layanan BK</span>
+                    </a>
+
                     <!-- Section: Master Data (Admin Only) -->
                     @if(Auth::user()->isAdmin())
                         <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Master Data</div>

@@ -74,6 +74,11 @@
                             </a>
                         @endif
                     </div>
+
+                    <div class="mt-2 flex items-start gap-1.5 text-xs text-slate-300">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5"></i>
+                        <span>Alamat: <strong class="text-white">{{ $student->address ?: 'Belum diisi' }}</strong></span>
+                    </div>
                 </div>
             </div>
 
@@ -176,6 +181,10 @@
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
                 <span>Pemutihan Poin ({{ $student->pointRestorations->count() }})</span>
             </button>
+            <button @click="tab = 'counseling'" :class="tab === 'counseling' ? 'border-emerald-600 text-emerald-600 border-b-2' : 'text-slate-500 hover:text-slate-800'" class="py-4 transition-colors flex items-center gap-2">
+                <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+                <span>Layanan BK ({{ ($counselingHistory ?? collect())->count() }})</span>
+            </button>
         </div>
 
         <!-- Tab 1: Violations -->
@@ -264,6 +273,36 @@
             @empty
                 <div class="p-12 text-center text-slate-400 text-xs">
                     Belum ada riwayat pemutihan poin untuk siswa ini.
+                </div>
+            @endforelse
+        </div>
+
+        <!-- Tab 4: Layanan BK -->
+        <div x-show="tab === 'counseling'" x-cloak class="divide-y divide-slate-100">
+            @forelse($counselingHistory ?? collect() as $cs)
+                <div class="p-5 hover:bg-slate-50 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold
+                                @if($cs->service_type === 'klasikal') bg-blue-100 text-blue-800
+                                @elseif($cs->service_type === 'individu') bg-emerald-100 text-emerald-800
+                                @else bg-purple-100 text-purple-800
+                                @endif">
+                                {{ $cs->service_type_label }}
+                            </span>
+                            <span class="font-bold text-slate-800 text-sm">{{ $cs->topic }}</span>
+                        </div>
+                        <p class="text-xs text-slate-500">
+                            {{ $cs->service_date->translatedFormat('l, d F Y') }} &bull; Guru BK: {{ $cs->counselor?->name ?? 'Guru BK' }}
+                        </p>
+                    </div>
+                    <a href="{{ route('counseling.show', $cs->id) }}" class="px-3 py-1.5 bg-slate-100 hover:bg-emerald-600 hover:text-white rounded-lg text-xs font-bold transition-colors self-start sm:self-auto">
+                        Lihat Detail
+                    </a>
+                </div>
+            @empty
+                <div class="p-12 text-center text-slate-400 text-xs">
+                    Belum ada riwayat layanan bimbingan konseling untuk siswa ini.
                 </div>
             @endforelse
         </div>

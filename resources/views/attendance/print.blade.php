@@ -88,12 +88,7 @@
     </div>
 
     <!-- Kop Sekolah -->
-    <div class="header">
-        <h2>PEMERINTAH DAERAH PROVINSI</h2>
-        <h2>DINAS PENDIDIKAN DAN KEBUDAYAAN</h2>
-        <h1>{{ $school->school_name }}</h1>
-        <p>{{ $school->school_address }} &bull; Telp: {{ $school->school_phone }} &bull; Email: {{ $school->school_email }}</p>
-    </div>
+    @include('partials.letterhead', ['school' => $school])
 
     <!-- Judul Dokumen -->
     <div class="title">
@@ -151,7 +146,7 @@
                 NIP. {{ $school->principal_nip }}
             </td>
             <td>
-                Jakarta, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}<br>
+                {{ $school->city ?: 'Grobogan' }}, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}<br>
                 Wali Kelas {{ $selectedClass->name }}<br><br><br><br><br>
                 <strong><u>{{ $selectedClass->homeroomTeacher?->name ?? '....................................' }}</u></strong><br>
                 NIP. {{ $selectedClass->homeroomTeacher?->identifier_number ?? '....................................' }}

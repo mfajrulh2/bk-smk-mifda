@@ -3,12 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\AttendanceRecord;
+use App\Models\CounselingService;
+use App\Models\ParentSummons;
 use App\Models\SchoolClass;
+use App\Models\SchoolSetting;
 use App\Models\Student;
 use App\Models\StudentViolation;
 use App\Models\User;
+use App\Models\ViolationCategory;
 use App\Models\ViolationType;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
+use ZipArchive;
 
 class SchoolManagementTest extends TestCase
 {
@@ -86,6 +93,17 @@ class SchoolManagementTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Filter Berdasarkan Kelas');
         $response->assertSee('Cari Nama / NISN Murid');
+        $response->assertSee('Cari Jenis Pelanggaran');
+        $response->assertSee('Kategori (Otomatis)');
+        $response->assertSee('Pelanggaran Kewajiban');
+        $response->assertSee('Pelanggaran Larangan');
+        $response->assertDontSee('Waktu / Jam Kejadian');
+        $response->assertDontSee('name="violation_time"', false);
+
+        // Pastikan hanya ada 2 kategori utama
+        $this->assertEquals(2, ViolationCategory::count());
+        $this->assertDatabaseHas('violation_categories', ['name' => 'Pelanggaran Kewajiban']);
+        $this->assertDatabaseHas('violation_categories', ['name' => 'Pelanggaran Larangan']);
     }
 
     public function test_violation_can_be_recorded(): void
@@ -98,7 +116,6 @@ class SchoolManagementTest extends TestCase
             'student_id' => $student->id,
             'violation_type_id' => $violationType->id,
             'violation_date' => date('Y-m-d'),
-            'violation_time' => '07:30',
             'notes' => 'Catatan pengujian pelanggaran',
         ]);
 
@@ -108,6 +125,69 @@ class SchoolManagementTest extends TestCase
             'violation_type_id' => $violationType->id,
             'notes' => 'Catatan pengujian pelanggaran',
         ]);
+
+        $violation = StudentViolation::where('notes', 'Catatan pengujian pelanggaran')->first();
+        $showRes = $this->actingAs($guru)->get(route('violations.show', $violation->id));
+        $showRes->assertStatus(200);
+        $showRes->assertDontSee('WIB)');
+
+        $indexRes = $this->actingAs($guru)->get(route('violations.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertDontSee('WIB');
+    }
+
+    public function test_settings_can_update_letterhead_and_logo_and_render_on_print(): void
+    {
+        Storage::fake('public');
+        $admin = User::where('role', 'admin')->first();
+        $class = SchoolClass::first();
+        $logo = UploadedFile::fake()->image('logo-sekolah.png', 200, 200);
+
+        $response = $this->actingAs($admin)->put(route('master.settings.update'), [
+            'foundation_name' => 'YAYASAN MIFTAHUL HUDA GROBOGAN',
+            'institution_subtitle' => 'SEKOLAH MENENGAH KEJURUAN BERBASIS PONDOK PESANTREN',
+            'school_name' => 'SMK MIFTAHUL HUDA NGROTO',
+            'school_code' => '20300001',
+            'school_address' => 'Jl. Ngroto No. 1, Grobogan',
+            'city' => 'Grobogan',
+            'school_phone' => '0292-123456',
+            'school_email' => 'info@smkmifda.sch.id',
+            'school_website' => 'www.smkmifda.sch.id',
+            'active_academic_year' => '2026/2027',
+            'active_semester' => 'Ganjil',
+            'school_logo' => $logo,
+        ]);
+
+        $response->assertSessionHas('success');
+        $settings = SchoolSetting::getSettings()->fresh();
+        $this->assertEquals('YAYASAN MIFTAHUL HUDA GROBOGAN', $settings->foundation_name);
+        $this->assertEquals('SMK MIFTAHUL HUDA NGROTO', $settings->school_name);
+        $this->assertEquals('Grobogan', $settings->city);
+        $this->assertNotNull($settings->logo_path);
+        Storage::disk('public')->assertExists($settings->logo_path);
+
+        // Cek cetak rekap presensi
+        $printAttendance = $this->actingAs($admin)->get(route('attendance.print', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $printAttendance->assertStatus(200);
+        $printAttendance->assertSee('YAYASAN MIFTAHUL HUDA GROBOGAN');
+        $printAttendance->assertSee('SEKOLAH MENENGAH KEJURUAN BERBASIS PONDOK PESANTREN');
+        $printAttendance->assertSee('SMK MIFTAHUL HUDA NGROTO');
+        $printAttendance->assertSee($settings->logo_path);
+
+        // Cek cetak surat panggilan ortu
+        $summons = ParentSummons::first();
+        if ($summons) {
+            $printSummons = $this->actingAs($admin)->get(route('summons.print', $summons->id));
+            $printSummons->assertStatus(200);
+            $printSummons->assertSee('YAYASAN MIFTAHUL HUDA GROBOGAN');
+            $printSummons->assertSee('SMK MIFTAHUL HUDA NGROTO');
+            $printSummons->assertSee('www.smkmifda.sch.id');
+            $printSummons->assertSee($settings->logo_path);
+        }
     }
 
     public function test_daily_attendance_page_and_save_and_sync(): void
@@ -210,14 +290,168 @@ class SchoolManagementTest extends TestCase
             'izin' => 1,
         ]);
 
-        // 6. Export Excel/CSV harian
+        // 6. Export Excel (.xlsx) harian
         $exportResponse = $this->actingAs($guru)->get(route('attendance.daily.export', [
             'class_id' => $class->id,
             'month' => 12,
             'year' => 2026,
         ]));
         $exportResponse->assertStatus(200);
-        $exportResponse->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $exportResponse->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $exportResponse->headers->get('content-disposition'));
+
+        // Validasi arsip OOXML valid & tidak memuat 'Terlambat'
+        $xlsxPath = $exportResponse->getFile()->getPathname();
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($xlsxPath) === true);
+        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertIsString($sheetXml);
+        $this->assertStringContainsString('REKAPITULASI PRESENSI HARIAN', $sheetXml);
+        $this->assertStringNotContainsString('Terlambat', $sheetXml);
+
+        // 7. Export Excel (.xlsx) rekap bulanan
+        $monthlyExport = $this->actingAs($guru)->get(route('attendance.export', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $monthlyExport->assertStatus(200);
+        $monthlyExport->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->assertStringContainsString('.xlsx', (string) $monthlyExport->headers->get('content-disposition'));
+
+        // 8. Export Excel (.xlsx) laporan pelanggaran (tanpa kolom Waktu)
+        $violationExport = $this->actingAs($guru)->get(route('violations.export'));
+        $violationExport->assertStatus(200);
+        $violationExport->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $vZip = new ZipArchive();
+        $this->assertTrue($vZip->open($violationExport->getFile()->getPathname()) === true);
+        $vXml = $vZip->getFromName('xl/worksheets/sheet1.xml');
+        $vZip->close();
+        $this->assertStringContainsString('REKAP DATA PELANGGARAN', $vXml);
+        $this->assertStringNotContainsString('<t xml:space="preserve">Waktu</t>', $vXml);
+    }
+
+    public function test_student_address_is_visible_and_searchable(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $student = Student::first();
+        $student->update(['address' => 'Dusun Ngroto RT 02 RW 03, Grobogan']);
+
+        $indexRes = $this->actingAs($admin)->get(route('master.students', ['search' => 'Ngroto']));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('Alamat');
+        $indexRes->assertSee('Dusun Ngroto RT 02 RW 03, Grobogan');
+        $indexRes->assertSee($student->name);
+
+        $showRes = $this->actingAs($admin)->get(route('master.students.show', $student->id));
+        $showRes->assertStatus(200);
+        $showRes->assertSee('Dusun Ngroto RT 02 RW 03, Grobogan');
+        $showRes->assertSee('Layanan BK');
+    }
+
+    public function test_counseling_services_klasikal_individu_kelompok_and_export(): void
+    {
+        $bk = User::where('role', 'bk')->first();
+        $class = SchoolClass::first();
+        $students = Student::where('class_id', $class->id)->where('status', 'aktif')->take(3)->get();
+        $this->assertCount(3, $students);
+
+        // 1. Halaman index menampilkan 3 jenis layanan
+        $indexRes = $this->actingAs($bk)->get(route('counseling.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('Layanan Klasikal');
+        $indexRes->assertSee('Layanan Individu');
+        $indexRes->assertSee('Layanan Kelompok');
+
+        // 2. Layanan Klasikal (1 kelas / rombel)
+        $klasikalRes = $this->actingAs($bk)->post(route('counseling.store'), [
+            'service_type' => 'klasikal',
+            'service_date' => '2026-12-20',
+            'class_id' => $class->id,
+            'field' => 'Belajar',
+            'topic' => 'Strategi Belajar Efektif',
+            'description' => 'Bimbingan klasikal untuk persiapan ujian.',
+            'result' => 'Siswa memahami teknik manajemen waktu belajar.',
+            'status' => 'selesai',
+        ]);
+        $klasikalRes->assertSessionHas('success');
+        $klasikal = CounselingService::where('topic', 'Strategi Belajar Efektif')->first();
+        $this->assertNotNull($klasikal);
+        $this->assertEquals('klasikal', $klasikal->service_type);
+        $this->assertEquals($class->id, $klasikal->class_id);
+
+        // 3. Layanan Individu (1 murid)
+        $individuRes = $this->actingAs($bk)->post(route('counseling.store'), [
+            'service_type' => 'individu',
+            'service_date' => '2026-12-21',
+            'student_id' => $students[0]->id,
+            'field' => 'Pribadi',
+            'topic' => 'Konseling Motivasi Sekolah',
+            'result' => 'Siswa berkomitmen hadir tepat waktu.',
+            'status' => 'tindak_lanjut',
+        ]);
+        $individuRes->assertSessionHas('success');
+        $individu = CounselingService::where('topic', 'Konseling Motivasi Sekolah')->first();
+        $this->assertNotNull($individu);
+        $this->assertEquals(1, $individu->students()->count());
+        $this->assertEquals($students[0]->id, $individu->students->first()->id);
+
+        // 4. Layanan Kelompok harus minimal 2 murid
+        $invalidGrp = $this->actingAs($bk)->post(route('counseling.store'), [
+            'service_type' => 'kelompok',
+            'service_date' => '2026-12-22',
+            'student_ids' => [$students[0]->id],
+            'field' => 'Sosial',
+            'topic' => 'Mediasi Pertemanan',
+            'status' => 'selesai',
+        ]);
+        $invalidGrp->assertSessionHasErrors('student_ids');
+
+        // 5. Layanan Kelompok (beberapa murid) berhasil
+        $kelompokRes = $this->actingAs($bk)->post(route('counseling.store'), [
+            'service_type' => 'kelompok',
+            'service_date' => '2026-12-22',
+            'student_ids' => [$students[0]->id, $students[1]->id, $students[2]->id],
+            'field' => 'Sosial',
+            'topic' => 'Kerjasama & Etika Pergaulan',
+            'result' => 'Kelompok sepakat saling menghargai.',
+            'status' => 'selesai',
+        ]);
+        $kelompokRes->assertSessionHas('success');
+        $kelompok = CounselingService::where('topic', 'Kerjasama & Etika Pergaulan')->first();
+        $this->assertNotNull($kelompok);
+        $this->assertEquals(3, $kelompok->students()->count());
+
+        // 6. Halaman detail & dossier murid memuat layanan BK
+        $showKelompok = $this->actingAs($bk)->get(route('counseling.show', $kelompok->id));
+        $showKelompok->assertStatus(200);
+        $showKelompok->assertSee('Kerjasama &amp; Etika Pergaulan', false);
+        $showKelompok->assertSee($students[0]->name);
+        $showKelompok->assertSee($students[2]->name);
+
+        $admin = User::where('role', 'admin')->first();
+        $dossier = $this->actingAs($admin)->get(route('master.students.show', $students[0]->id));
+        $dossier->assertStatus(200);
+        $dossier->assertSee('Strategi Belajar Efektif');
+        $dossier->assertSee('Konseling Motivasi Sekolah');
+        $dossier->assertSee('Kerjasama &amp; Etika Pergaulan', false);
+
+        // 7. Export Excel (.xlsx) layanan BK
+        $exportRes = $this->actingAs($bk)->get(route('counseling.export'));
+        $exportRes->assertStatus(200);
+        $exportRes->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($exportRes->getFile()->getPathname()) === true);
+        $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertStringContainsString('LAYANAN BIMBINGAN KONSELING', $xml);
+        $this->assertStringContainsString('Strategi Belajar Efektif', $xml);
+
+        // 8. Hapus layanan BK
+        $this->actingAs($bk)->delete(route('counseling.destroy', $kelompok->id))
+            ->assertRedirect(route('counseling.index'));
+        $this->assertDatabaseMissing('counseling_services', ['id' => $kelompok->id]);
     }
 
     public function test_public_nisn_portal_search(): void
@@ -226,6 +460,8 @@ class SchoolManagementTest extends TestCase
 
         $response = $this->get(route('portal.search', ['nisn' => $student->nisn]));
         $response->assertStatus(200);
+        $response->assertSee('PORTAL INFORMASI WALI MURID');
+        $response->assertSee('Portal Informasi Wali Murid');
         $response->assertSee($student->name);
         $response->assertSee($student->nisn);
     }

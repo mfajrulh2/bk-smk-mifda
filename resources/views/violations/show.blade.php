@@ -35,7 +35,7 @@
                     <h3 class="text-base font-extrabold text-slate-800">{{ $violation->violationType?->name }}</h3>
                     <p class="text-xs text-slate-500">
                         Kategori: <span class="font-bold text-slate-700">{{ $violation->violationType?->category?->name }}</span> &bull; 
-                        Tanggal: {{ $violation->violation_date->translatedFormat('l, d F Y') }} ({{ substr($violation->violation_time ?? '08:00', 0, 5) }} WIB)
+                        Tanggal: {{ $violation->violation_date->translatedFormat('l, d F Y') }}
                     </p>
                 </div>
             </div>

@@ -93,8 +93,7 @@
                                 {{ $violations->firstItem() + $idx }}
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-slate-800 text-xs">{{ $v->violation_date->translatedFormat('d M Y') }}</div>
-                                <div class="text-[11px] text-slate-400">{{ substr($v->violation_time ?? '08:00', 0, 5) }} WIB</div>
+                                <div class="font-bold text-slate-800 text-xs">{{ $v->violation_date->translatedFormat('l, d F Y') }}</div>
                             </td>
                             <td class="py-3.5 px-4">
                                 <a href="{{ route('master.students.show', $v->student_id) }}" class="font-bold text-slate-800 hover:text-emerald-600 block text-xs sm:text-sm">

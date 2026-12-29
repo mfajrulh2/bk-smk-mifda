@@ -7,37 +7,55 @@
 @php
     $initialStudent = $selectedStudentId ? $students->firstWhere('id', $selectedStudentId) : null;
     $initialClassId = $initialStudent ? $initialStudent->class_id : '';
+    $allTypes = [];
+    foreach ($categories as $cat) {
+        foreach ($cat->violationTypes as $t) {
+            $allTypes[] = [
+                'id' => (string) $t->id,
+                'name' => $t->name,
+                'points' => (int) $t->points,
+                'sanction' => $t->default_sanction ?? '',
+                'category_id' => (string) $cat->id,
+                'category_name' => $cat->name,
+            ];
+        }
+    }
+    $studentsPayload = $students->map(function ($s) {
+        return [
+            'id' => (string) $s->id,
+            'name' => $s->name,
+            'nisn' => (string) $s->nisn,
+            'class_id' => (string) $s->class_id,
+            'class_name' => $s->class?->name ?? '-',
+            'net_points' => (int) $s->net_points,
+        ];
+    })->values();
 @endphp
 
 <div class="py-6 max-w-4xl mx-auto space-y-6" x-data="{
-    selectedCategory: '',
-    selectedType: '',
-    points: 0,
-    sanction: '',
     selectedClassFilter: '{{ $initialClassId }}',
     searchStudent: '',
     selectedStudentId: '{{ old('student_id', $selectedStudentId) }}',
-    studentsList: [
-        @foreach($students as $s)
-            {
-                id: '{{ $s->id }}',
-                name: '{{ addslashes($s->name) }}',
-                nisn: '{{ $s->nisn }}',
-                class_id: '{{ $s->class_id }}',
-                class_name: '{{ addslashes($s->class?->name ?? '-') }}',
-                net_points: {{ $s->net_points }}
-            },
-        @endforeach
-    ],
-    typesByCategory: {
-        @foreach($categories as $cat)
-            '{{ $cat->id }}': [
-                @foreach($cat->violationTypes as $t)
-                    { id: '{{ $t->id }}', name: '{{ addslashes($t->name) }}', points: {{ $t->points }}, sanction: '{{ addslashes($t->default_sanction) }}' },
-                @endforeach
-            ],
-        @endforeach
+    studentsList: {{ \Illuminate\Support\Js::from($studentsPayload) }},
+
+    allTypes: {{ \Illuminate\Support\Js::from($allTypes) }},
+    searchViolation: '',
+    showViolationDropdown: false,
+    selectedType: '{{ old('violation_type_id', '') }}',
+    selectedTypeName: '',
+    selectedCategoryName: '',
+    points: 0,
+    sanction: '',
+
+    init() {
+        if (this.selectedType) {
+            const found = this.allTypes.find(t => t.id === String(this.selectedType));
+            if (found) {
+                this.selectViolationType(found);
+            }
+        }
     },
+
     filteredStudents() {
         return this.studentsList.filter(s => {
             const matchClass = !this.selectedClassFilter || s.class_id === this.selectedClassFilter;
@@ -47,7 +65,6 @@
         });
     },
     onClassFilterChange() {
-        // Jika siswa yang sedang dipilih bukan dari kelas ini, reset pilihan siswa
         if (this.selectedStudentId) {
             const current = this.studentsList.find(s => s.id === this.selectedStudentId);
             if (current && this.selectedClassFilter && current.class_id !== this.selectedClassFilter) {
@@ -58,18 +75,40 @@
     selectedStudentObj() {
         return this.studentsList.find(s => s.id === this.selectedStudentId);
     },
-    updateTypes() {
+
+    filteredViolationTypes() {
+        const term = this.searchViolation.toLowerCase().trim();
+        if (!term) return this.allTypes;
+        return this.allTypes.filter(t =>
+            t.name.toLowerCase().includes(term) ||
+            t.category_name.toLowerCase().includes(term) ||
+            String(t.points).includes(term)
+        );
+    },
+    selectViolationType(item) {
+        this.selectedType = item.id;
+        this.selectedTypeName = item.name;
+        this.selectedCategoryName = item.category_name;
+        this.points = item.points;
+        this.sanction = item.sanction;
+        this.searchViolation = item.name;
+        this.showViolationDropdown = false;
+    },
+    clearViolationType() {
         this.selectedType = '';
+        this.selectedTypeName = '';
+        this.selectedCategoryName = '';
         this.points = 0;
         this.sanction = '';
+        this.searchViolation = '';
+        this.showViolationDropdown = true;
     },
-    onTypeChange() {
-        const types = this.typesByCategory[this.selectedCategory] || [];
-        const found = types.find(t => t.id == this.selectedType);
-        if (found) {
-            this.points = found.points;
-            this.sanction = found.sanction;
-        } else {
+    onViolationSearchInput() {
+        this.showViolationDropdown = true;
+        if (this.selectedType && this.searchViolation !== this.selectedTypeName) {
+            this.selectedType = '';
+            this.selectedTypeName = '';
+            this.selectedCategoryName = '';
             this.points = 0;
             this.sanction = '';
         }
@@ -77,7 +116,7 @@
 }">
 
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        
+
         <div class="p-6 border-b border-slate-100 bg-slate-50/70">
             <h3 class="font-extrabold text-slate-800 text-base flex items-center gap-2">
                 <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>
@@ -101,9 +140,7 @@
                     <span class="text-[11px] font-semibold text-slate-500" x-text="filteredStudents().length + ' siswa sesuai filter'"></span>
                 </div>
 
-                <!-- Baris Filter Kelas & Input Pencarian Nama -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <!-- Filter Kelas -->
                     <div>
                         <label for="filter_class" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                             1. Filter Berdasarkan Kelas
@@ -118,7 +155,6 @@
                         <p class="text-[11px] text-slate-400 mt-1">Pilih kelas untuk mempersempit daftar nama murid.</p>
                     </div>
 
-                    <!-- Pencarian Nama Siswa / NISN -->
                     <div>
                         <label for="search_student" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                             2. Cari Nama / NISN Murid
@@ -129,7 +165,7 @@
                             </div>
                             <input type="text" id="search_student" x-model="searchStudent"
                                    placeholder="Ketik nama atau NISN murid..."
-                                   class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                   class="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                             <button type="button" x-show="searchStudent" @click="searchStudent = ''" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
@@ -138,7 +174,6 @@
                     </div>
                 </div>
 
-                <!-- Dropdown Pilihan Nama Siswa Terkait -->
                 <div>
                     <label for="student_id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                         3. Pilih Nama Siswa Terkait <span class="text-rose-500">*</span>
@@ -152,7 +187,6 @@
                     </select>
                 </div>
 
-                <!-- Highlight Card Siswa Terpilih -->
                 <template x-if="selectedStudentObj()">
                     <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between text-xs">
                         <div class="flex items-center gap-3">
@@ -161,7 +195,7 @@
                             <div>
                                 <p class="font-extrabold text-slate-800 text-sm" x-text="selectedStudentObj().name"></p>
                                 <p class="text-slate-600 mt-0.5">
-                                    Kelas: <strong class="text-slate-800" x-text="selectedStudentObj().class_name"></strong> &bull; 
+                                    Kelas: <strong class="text-slate-800" x-text="selectedStudentObj().class_name"></strong> &bull;
                                     NISN: <span class="font-mono text-slate-700" x-text="selectedStudentObj().nisn"></span>
                                 </p>
                             </div>
@@ -177,64 +211,110 @@
                 </template>
             </div>
 
-            <!-- ================= BAGIAN 2: KATEGORI & JENIS PELANGGARAN ================= -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="category_id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Kategori Pelanggaran <span class="text-rose-500">*</span>
-                    </label>
-                    <select id="category_id" x-model="selectedCategory" @change="updateTypes()" required
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="">-- Pilih Kategori --</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                        @endforeach
-                    </select>
+            <!-- ================= BAGIAN 2: PENCARIAN JENIS PELANGGARAN & KATEGORI OTOMATIS ================= -->
+            <div class="p-5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-4">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-200/60">
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="search" class="w-4 h-4 text-amber-500"></i>
+                        <span>Cari & Pilih Jenis Pelanggaran</span>
+                    </h4>
+                    <span class="text-[11px] font-semibold text-slate-500" x-text="filteredViolationTypes().length + ' jenis sesuai'"></span>
                 </div>
 
-                <div>
-                    <label for="violation_type_id" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Jenis Pelanggaran <span class="text-rose-500">*</span>
-                    </label>
-                    <select name="violation_type_id" id="violation_type_id" x-model="selectedType" @change="onTypeChange()" required
-                            :disabled="!selectedCategory"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400">
-                        <option value="">-- Pilih Jenis Pelanggaran --</option>
-                        <template x-for="item in (typesByCategory[selectedCategory] || [])" :key="item.id">
-                            <option :value="item.id" x-text="item.name + ' (+' + item.points + ' Poin)'"></option>
-                        </template>
-                    </select>
+                <!-- Hidden input yang dikirim ke server -->
+                <input type="hidden" name="violation_type_id" :value="selectedType" required>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                    <!-- Pencarian Jenis Pelanggaran -->
+                    <div class="sm:col-span-8 relative" @click.outside="showViolationDropdown = false">
+                        <label for="search_violation" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                            Cari Jenis Pelanggaran <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="search" class="w-4 h-4"></i>
+                            </div>
+                            <input type="text"
+                                   id="search_violation"
+                                   x-model="searchViolation"
+                                   @focus="showViolationDropdown = true"
+                                   @input="onViolationSearchInput()"
+                                   @keydown.escape="showViolationDropdown = false"
+                                   autocomplete="off"
+                                   placeholder="Ketik kata kunci, misal: Terlambat, Seragam, Merokok, HP..."
+                                   class="w-full pl-10 pr-9 py-2.5 bg-white border rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                   :class="selectedType ? 'border-emerald-400 bg-emerald-50/30' : 'border-slate-200'">
+                            <button type="button"
+                                    x-show="searchViolation || selectedType"
+                                    @click="clearViolationType()"
+                                    title="Hapus pilihan"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-rose-600">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">
+                            Cukup ketik kata kunci (contoh: <em>Terlambat</em>) lalu klik jenis pelanggaran yang muncul.
+                        </p>
+
+                        <!-- Dropdown Hasil Pencarian -->
+                        <div x-show="showViolationDropdown" x-cloak
+                             class="absolute z-30 left-0 right-0 mt-1 bg-white rounded-xl border border-slate-200 shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100">
+                            <template x-for="item in filteredViolationTypes()" :key="item.id">
+                                <button type="button"
+                                        @click="selectViolationType(item)"
+                                        class="w-full text-left px-4 py-3 hover:bg-emerald-50 transition-colors flex items-start justify-between gap-3">
+                                    <div class="space-y-1 min-w-0">
+                                        <p class="text-xs sm:text-sm font-bold text-slate-800" x-text="item.name"></p>
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                              :class="item.category_name.toLowerCase().includes('kewajiban') ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800'"
+                                              x-text="item.category_name">
+                                        </span>
+                                    </div>
+                                    <span class="shrink-0 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-black text-xs"
+                                          x-text="'+' + item.points + ' Poin'"></span>
+                                </button>
+                            </template>
+
+                            <div x-show="filteredViolationTypes().length === 0" class="p-4 text-center text-xs text-slate-400">
+                                Tidak ada jenis pelanggaran yang cocok dengan "<span x-text="searchViolation"></span>".
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kategori Pelanggaran (Terisi Otomatis) -->
+                    <div class="sm:col-span-4">
+                        <label for="auto_category" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                            Kategori (Otomatis)
+                        </label>
+                        <input type="text"
+                               id="auto_category"
+                               readonly
+                               :value="selectedCategoryName || 'Terisi otomatis...'"
+                               class="w-full px-3.5 py-2.5 border rounded-xl text-sm font-bold focus:outline-none cursor-not-allowed"
+                               :class="selectedCategoryName ? (selectedCategoryName.toLowerCase().includes('kewajiban') ? 'bg-blue-50 border-blue-200 text-blue-800' : 'bg-rose-50 border-rose-200 text-rose-800') : 'bg-slate-100 border-slate-200 text-slate-400'">
+                        <p class="text-[11px] text-slate-400 mt-1">Otomatis terisi sesuai jenis yang dipilih.</p>
+                    </div>
+                </div>
+
+                <!-- Dynamic Point & Sanction Preview -->
+                <div x-show="points > 0" x-cloak class="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-4">
+                    <div class="px-3 py-1.5 bg-amber-500 text-slate-950 font-black text-sm rounded-lg shrink-0">
+                        +<span x-text="points"></span> Poin
+                    </div>
+                    <div class="text-xs">
+                        <p class="font-bold text-amber-900">Sanksi Standar Sesuai Aturan:</p>
+                        <p class="text-amber-800 mt-0.5" x-text="sanction || 'Teguran & pembinaan sesuai tata tertib.'"></p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Dynamic Point & Sanction Preview -->
-            <div x-show="points > 0" x-cloak class="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-4">
-                <div class="px-3 py-1.5 bg-amber-500 text-slate-950 font-black text-sm rounded-lg shrink-0">
-                    +<span x-text="points"></span> Poin
-                </div>
-                <div class="text-xs">
-                    <p class="font-bold text-amber-900">Sanksi Standar Sesuai Aturan:</p>
-                    <p class="text-amber-800 mt-0.5" x-text="sanction || 'Teguran & pembinaan sesuai tata tertib.'"></p>
-                </div>
-            </div>
-
-            <!-- Tanggal & Jam Kejadian -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="violation_date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Tanggal Kejadian <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="date" name="violation_date" id="violation_date" required value="{{ old('violation_date', date('Y-m-d')) }}"
-                           class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-
-                <div>
-                    <label for="violation_time" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Waktu / Jam Kejadian
-                    </label>
-                    <input type="time" name="violation_time" id="violation_time" value="{{ old('violation_time', date('H:i')) }}"
-                           class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
+            <!-- Tanggal Kejadian (Tanpa Kolom Waktu/Jam) -->
+            <div>
+                <label for="violation_date" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Tanggal Kejadian <span class="text-rose-500">*</span>
+                </label>
+                <input type="date" name="violation_date" id="violation_date" required value="{{ old('violation_date', date('Y-m-d')) }}"
+                       class="w-full sm:w-1/2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
             </div>
 
             <!-- Catatan Kronologi -->

@@ -43,7 +43,7 @@
         <form action="{{ route('master.students') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t border-slate-100 items-end">
             <div class="sm:col-span-6">
                 <input type="text" name="search" value="{{ request('search') }}"
-                       placeholder="Cari nama siswa, NISN, atau NIS..."
+                       placeholder="Cari nama siswa, NISN, NIS, atau alamat..."
                        class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none">
             </div>
 
@@ -77,6 +77,7 @@
                         <th class="py-3 px-4 text-center">NISN / NIS</th>
                         <th class="py-3 px-4 text-center">L/P</th>
                         <th class="py-3 px-4">Kelas</th>
+                        <th class="py-3 px-4 min-w-[180px]">Alamat</th>
                         <th class="py-3 px-4">Orang Tua & No WA</th>
                         <th class="py-3 px-4 text-center">Poin Disiplin</th>
                         <th class="py-3 px-4 text-center">Aksi</th>
@@ -105,6 +106,13 @@
                             </td>
                             <td class="py-3.5 px-4 text-xs font-semibold text-slate-700">
                                 {{ $s->class?->name ?? '-' }}
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs">
+                                @if($s->address)
+                                    <span class="line-clamp-2" title="{{ $s->address }}">{{ $s->address }}</span>
+                                @else
+                                    <span class="text-slate-400 italic">Belum diisi</span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-xs">
                                 <div class="font-semibold text-slate-800">{{ $s->parent_name ?: 'Bapak/Ibu Wali' }}</div>
@@ -138,7 +146,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-12 text-center text-slate-400 text-sm">
+                            <td colspan="9" class="py-12 text-center text-slate-400 text-sm">
                                 Tidak ada data siswa yang ditemukan.
                             </td>
                         </tr>

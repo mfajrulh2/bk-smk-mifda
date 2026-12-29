@@ -50,7 +50,7 @@
                                     +{{ $t->points }} Poin
                                 </span>
                                 <div class="inline-flex items-center gap-1">
-                                    <button type="button" @click="editData = { id: {{ $t->id }}, name: '{{ addslashes($t->name) }}', points: {{ $t->points }}, default_sanction: '{{ addslashes($t->default_sanction) }}' }; editModal = true;"
+                                    <button type="button" @click="editData = { id: {{ $t->id }}, category_id: {{ $t->category_id }}, name: '{{ addslashes($t->name) }}', points: {{ $t->points }}, default_sanction: '{{ addslashes($t->default_sanction) }}' }; editModal = true;"
                                             class="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
                                         <i data-lucide="edit-2" class="w-4 h-4"></i>
                                     </button>
@@ -119,6 +119,15 @@
             <form :action="'{{ url('master/violation-types') }}/' + editData.id" method="POST" class="space-y-4">
                 @csrf
                 @method('PUT')
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Kategori</label>
+                    <select name="category_id" x-model="editData.category_id" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800">
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Nama Jenis Pelanggaran</label>
                     <input type="text" name="name" x-model="editData.name" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800">

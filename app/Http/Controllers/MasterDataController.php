@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CounselingService;
 use App\Models\ParentSummons;
 use App\Models\SanctionThreshold;
 use App\Models\SchoolClass;
@@ -13,6 +14,7 @@ use App\Models\ViolationType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\Storage;
 
 class MasterDataController extends Controller
 {
@@ -30,7 +32,8 @@ class MasterDataController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('nisn', 'like', "%{$search}%")
-                  ->orWhere('nis', 'like', "%{$search}%");
+                  ->orWhere('nis', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%");
             });
         }
 
@@ -97,7 +100,19 @@ class MasterDataController extends Controller
         $student = Student::with(['class', 'violations.violationType.category', 'violations.reporter', 'pointRestorations', 'summons', 'attendanceRecords'])
             ->findOrFail($id);
 
-        return view('master.students.show', compact('student'));
+        $counselingHistory = CounselingService::with(['schoolClass', 'counselor'])
+            ->where(function ($q) use ($student) {
+                $q->whereHas('students', fn ($sq) => $sq->where('students.id', $student->id))
+                    ->orWhere(function ($cq) use ($student) {
+                        $cq->where('service_type', 'klasikal')
+                            ->where('class_id', $student->class_id);
+                    });
+            })
+            ->latest('service_date')
+            ->latest('id')
+            ->get();
+
+        return view('master.students.show', compact('student', 'counselingHistory'));
     }
 
     public function studentEdit($id)
@@ -300,12 +315,13 @@ class MasterDataController extends Controller
         $type = ViolationType::findOrFail($id);
 
         $request->validate([
+            'category_id' => 'nullable|exists:violation_categories,id',
             'name' => 'required|string|max:255',
             'points' => 'required|integer|min:1',
             'default_sanction' => 'nullable|string|max:255',
         ]);
 
-        $type->update($request->all());
+        $type->update($request->only(['category_id', 'name', 'points', 'default_sanction']));
 
         return back()->with('success', 'Jenis pelanggaran berhasil diperbarui.');
     }
@@ -409,10 +425,15 @@ class MasterDataController extends Controller
         $settings = SchoolSetting::getSettings();
 
         $request->validate([
+            'foundation_name' => 'nullable|string|max:255',
+            'institution_subtitle' => 'nullable|string|max:255',
             'school_name' => 'required|string|max:255',
+            'school_code' => 'nullable|string|max:100',
             'school_address' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:100',
             'school_phone' => 'nullable|string|max:50',
             'school_email' => 'nullable|email|max:255',
+            'school_website' => 'nullable|string|max:255',
             'principal_name' => 'nullable|string|max:255',
             'principal_nip' => 'nullable|string|max:50',
             'counseling_head_name' => 'nullable|string|max:255',
@@ -421,10 +442,28 @@ class MasterDataController extends Controller
             'active_semester' => 'required|in:Ganjil,Genap',
             'wa_gateway_token' => 'nullable|string|max:255',
             'wa_gateway_endpoint' => 'nullable|string|max:255',
+            'school_logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+            'remove_logo' => 'nullable|boolean',
         ]);
 
-        $settings->update($request->all());
+        $data = $request->except(['school_logo', 'remove_logo']);
 
-        return back()->with('success', 'Pengaturan sekolah dan WhatsApp gateway berhasil diperbarui.');
+        if ($request->boolean('remove_logo') && $settings->logo_path) {
+            if (Storage::disk('public')->exists($settings->logo_path)) {
+                Storage::disk('public')->delete($settings->logo_path);
+            }
+            $data['logo_path'] = null;
+        }
+
+        if ($request->hasFile('school_logo')) {
+            if ($settings->logo_path && Storage::disk('public')->exists($settings->logo_path)) {
+                Storage::disk('public')->delete($settings->logo_path);
+            }
+            $data['logo_path'] = $request->file('school_logo')->store('logos', 'public');
+        }
+
+        $settings->update($data);
+
+        return back()->with('success', 'Pengaturan sekolah, kop surat, logo, dan WhatsApp gateway berhasil diperbarui.');
     }
 }

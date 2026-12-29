@@ -34,11 +34,15 @@ class DatabaseSeeder extends Seeder
 
         // 1. School Settings
         SchoolSetting::updateOrCreate(['id' => 1], [
-            'school_name' => 'SMK / SMA NEGERI 1 TELADAN BANGSA',
+            'foundation_name' => 'YAYASAN MIFTAHUL HUDA GROBOGAN',
+            'institution_subtitle' => 'SEKOLAH MENENGAH KEJURUAN BERBASIS PONDOK PESANTREN',
+            'school_name' => 'SMK MIFTAHUL HUDA NGROTO',
             'school_code' => 'NPSN-20261101',
-            'school_address' => 'Jl. Pendidikan Karakter No. 45, Kompleks Pendidikan, Jakarta',
-            'school_phone' => '(021) 7788-9900',
-            'school_email' => 'admin@smkn1teladan.sch.id',
+            'school_address' => 'Jl. Pendidikan Karakter No. 45, Ngroto, Grobogan',
+            'city' => 'Grobogan',
+            'school_phone' => '(0292) 7788-990',
+            'school_email' => 'admin@smkmifda.sch.id',
+            'school_website' => 'www.smkmifda.sch.id',
             'principal_name' => 'Drs. H. Bambang Sudirman, M.M.',
             'principal_nip' => '19680315 199403 1 004',
             'counseling_head_name' => 'Hj. Ratna Indrayani, S.Pd., M.Psi.',
@@ -122,42 +126,32 @@ class DatabaseSeeder extends Seeder
             SanctionThreshold::updateOrCreate(['min_points' => $th['min_points']], $th);
         }
 
-        // 4. Violation Categories & Types
+        // 4. Violation Categories & Types (2 Kategori Utama: Kewajiban & Larangan)
         $categoriesData = [
-            'Kedisiplinan & Waktu' => [
-                'desc' => 'Pelanggaran terkait ketepatan waktu dan aturan kehadiran harian.',
+            'Pelanggaran Kewajiban' => [
+                'desc' => 'Pelanggaran karena tidak melaksanakan kewajiban sebagai siswa (kehadiran, seragam, atribut, dan kerapian).',
                 'types' => [
                     ['name' => 'Terlambat hadir ke sekolah (10 - 30 menit)', 'points' => 5, 'sanction' => 'Teguran lisan & piket kebersihan'],
                     ['name' => 'Terlambat lebih dari 30 menit tanpa keterangan sah', 'points' => 10, 'sanction' => 'Surat teguran & pembinaan wali kelas'],
-                    ['name' => 'Keluar gerbang sekolah saat jam pelajaran tanpa izin', 'points' => 20, 'sanction' => 'Tugas mandiri di perpustakaan & SP 1'],
                     ['name' => 'Membolos jam pelajaran tertentu (Cabut)', 'points' => 15, 'sanction' => 'Pembinaan guru mata pelajaran & wali kelas'],
                     ['name' => 'Tidak masuk sekolah tanpa kabar/keterangan (Alpa)', 'points' => 10, 'sanction' => 'Konfirmasi orang tua via telepon'],
-                ]
-            ],
-            'Kerapian & Atribut' => [
-                'desc' => 'Pelanggaran pakaian seragam, atribut kelengkapan, dan penampilan fisik.',
-                'types' => [
                     ['name' => 'Pakaian seragam tidak dimasukkan / tidak sesuai hari', 'points' => 5, 'sanction' => 'Teguran & perapian seragam langsung'],
                     ['name' => 'Tidak memakai dasi, sabuk, atau topi saat upacara', 'points' => 5, 'sanction' => 'Barisan khusus upacara'],
                     ['name' => 'Memakai sepatu dan kaos kaki tidak sesuai ketentuan', 'points' => 5, 'sanction' => 'Teguran & penggantian kaos kaki'],
                     ['name' => 'Rambut gondrong/diwarnai bagi siswa putra', 'points' => 10, 'sanction' => 'Diberi batas waktu 2 hari untuk potong rapi'],
-                    ['name' => 'Menggunakan perhiasan/make-up berlebihan bagi siswi', 'points' => 5, 'sanction' => 'Penghapusan make-up di tempat'],
-                    ['name' => 'Memakai tato temporer/permanen atau tindik bagi putra', 'points' => 25, 'sanction' => 'Pembinaan khusus BK & panggilan ortu'],
                 ]
             ],
-            'Etika & Sopan Santun' => [
-                'desc' => 'Tingkah laku terhadap guru, teman, staf, dan lingkungan sekolah.',
+            'Pelanggaran Larangan' => [
+                'desc' => 'Pelanggaran karena melakukan perbuatan yang dilarang tata tertib sekolah dan norma hukum.',
                 'types' => [
+                    ['name' => 'Keluar gerbang sekolah saat jam pelajaran tanpa izin', 'points' => 20, 'sanction' => 'Tugas mandiri di perpustakaan & SP 1'],
+                    ['name' => 'Menggunakan perhiasan/make-up berlebihan bagi siswi', 'points' => 5, 'sanction' => 'Penghapusan make-up di tempat'],
+                    ['name' => 'Memakai tato temporer/permanen atau tindik bagi putra', 'points' => 25, 'sanction' => 'Pembinaan khusus BK & panggilan ortu'],
                     ['name' => 'Makan/minum di dalam kelas saat KBM berlangsung tanpa izin', 'points' => 5, 'sanction' => 'Teguran guru pengajar'],
                     ['name' => 'Bermain HP/Game saat jam pelajaran berlangsung', 'points' => 10, 'sanction' => 'HP disita dan diambil saat pulang sekolah'],
                     ['name' => 'Berbicara kasar/tidak sopan kepada guru atau tenaga kependidikan', 'points' => 30, 'sanction' => 'Permintaan maaf tertulis & pembinaan BK'],
                     ['name' => 'Melakukan perundungan/bullying secara verbal terhadap teman', 'points' => 35, 'sanction' => 'Mediasi BK & surat pernyataan bermaterai'],
                     ['name' => 'Membuang sampah sembarangan / merusak tanaman sekolah', 'points' => 10, 'sanction' => 'Operasi semut membersihkan taman sekolah'],
-                ]
-            ],
-            'Pelanggaran Berat & Norma Hukum' => [
-                'desc' => 'Tindakan yang melanggar hukum, ketertiban umum, dan norma kesusilaan.',
-                'types' => [
                     ['name' => 'Membawa/merokok atau vape di lingkungan sekolah & radius 100m', 'points' => 40, 'sanction' => 'Sita barang bukti & Surat Panggilan Orang Tua'],
                     ['name' => 'Terlibat perkelahian/tawuran antar pelajar', 'points' => 75, 'sanction' => 'Skorsing 1 minggu & SP 3'],
                     ['name' => 'Membawa senjata tajam atau benda berbahaya ke sekolah', 'points' => 80, 'sanction' => 'Penyitaan, pemanggilan ortu, koordinasi aparat'],
@@ -165,7 +159,7 @@ class DatabaseSeeder extends Seeder
                     ['name' => 'Membawa/mengonsumsi miras atau narkoba', 'points' => 100, 'sanction' => 'Dikembalikan ke orang tua / proses hukum'],
                     ['name' => 'Melakukan tindakan asusila / menyebarkan konten pornografi', 'points' => 85, 'sanction' => 'Sidang dewan kehormatan & SP 3'],
                 ]
-            ]
+            ],
         ];
 
         foreach ($categoriesData as $catName => $catDetails) {

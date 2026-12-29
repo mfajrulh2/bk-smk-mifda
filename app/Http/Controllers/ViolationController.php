@@ -10,6 +10,7 @@ use App\Models\StudentViolation;
 use App\Models\ViolationCategory;
 use App\Models\ViolationType;
 use App\Services\WhatsAppService;
+use App\Services\XlsxExporter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -73,7 +74,6 @@ class ViolationController extends Controller
             'student_id' => 'required|exists:students,id',
             'violation_type_id' => 'required|exists:violation_types,id',
             'violation_date' => 'required|date',
-            'violation_time' => 'nullable|string',
             'notes' => 'nullable|string',
             'proof_image' => 'nullable|image|max:3072', // max 3MB
         ]);
@@ -90,7 +90,6 @@ class ViolationController extends Controller
             'student_id' => $student->id,
             'violation_type_id' => $violationType->id,
             'violation_date' => $request->violation_date,
-            'violation_time' => $request->violation_time ?: Carbon::now()->format('H:i:s'),
             'points' => $violationType->points,
             'reporter_id' => Auth::id(),
             'notes' => $request->notes,
@@ -174,47 +173,58 @@ class ViolationController extends Controller
             });
         }
 
-        $violations = $query->latest('violation_date')->get();
-        $school = SchoolSetting::getSettings();
-        $filename = "Laporan_Pelanggaran_Siswa_" . date('Y-m-d') . ".csv";
+        if ($request->filled('category_id')) {
+            $query->whereHas('violationType', function ($q) use ($request) {
+                $q->where('category_id', $request->category_id);
+            });
+        }
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->whereHas('student', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('nisn', 'like', "%{$search}%");
+            });
+        }
+
+        $violations = $query->latest('violation_date')->latest('id')->get();
+        $school = SchoolSetting::getSettings();
+        $filename = 'Laporan_Pelanggaran_Siswa_' . date('Y-m-d') . '.xlsx';
+
+        $headers = ['No', 'Tanggal', 'NISN', 'Nama Siswa', 'Kelas', 'Kategori', 'Jenis Pelanggaran', 'Poin', 'Guru Pelapor', 'Status Pembinaan', 'Tindak Lanjut'];
+        $colWidths = [5, 22, 14, 26, 12, 22, 34, 8, 24, 18, 30];
+
+        $rows = [];
+        $no = 1;
+        foreach ($violations as $v) {
+            $rows[] = [
+                $no++,
+                $v->violation_date->translatedFormat('l, d F Y'),
+                (string) ($v->student?->nisn ?? '-'),
+                $v->student?->name ?? '-',
+                $v->student?->class?->name ?? '-',
+                $v->violationType?->category?->name ?? '-',
+                $v->violationType?->name ?? '-',
+                (int) $v->points,
+                $v->reporter?->name ?? '-',
+                strtoupper(str_replace('_', ' ', $v->status)),
+                $v->follow_up_action ?? '-',
+            ];
+        }
+
+        $titleLines = [
+            $school->school_name,
+            'REKAP DATA PELANGGARAN KEDISIPLINAN SISWA',
+            'Tanggal Cetak: ' . Carbon::now()->translatedFormat('l, d F Y'),
         ];
 
-        $callback = function () use ($violations, $school) {
-            $handle = fopen('php://output', 'w');
-            fputs($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [$school->school_name]);
-            fputcsv($handle, ["REKAP DATA PELANGGARAN KEDISIPLINAN SISWA"]);
-            fputcsv($handle, ["Tanggal Cetak: " . Carbon::now()->translatedFormat('d F Y H:i')]);
-            fputcsv($handle, []);
-
-            fputcsv($handle, ['No', 'Tanggal', 'Waktu', 'NISN', 'Nama Siswa', 'Kelas', 'Kategori', 'Jenis Pelanggaran', 'Poin', 'Guru Pelapor', 'Status Pembinaan', 'Tindak Lanjut']);
-
-            $no = 1;
-            foreach ($violations as $v) {
-                fputcsv($handle, [
-                    $no++,
-                    $v->violation_date->format('Y-m-d'),
-                    $v->violation_time ?? '-',
-                    $v->student?->nisn ?? '-',
-                    $v->student?->name ?? '-',
-                    $v->student?->class?->name ?? '-',
-                    $v->violationType?->category?->name ?? '-',
-                    $v->violationType?->name ?? '-',
-                    $v->points,
-                    $v->reporter?->name ?? '-',
-                    strtoupper(str_replace('_', ' ', $v->status)),
-                    $v->follow_up_action ?? '-',
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download(
+            $filename,
+            'Data Pelanggaran',
+            $titleLines,
+            $headers,
+            $rows,
+            $colWidths
+        );
     }
 }

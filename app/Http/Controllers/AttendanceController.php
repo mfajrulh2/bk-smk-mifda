@@ -7,6 +7,7 @@ use App\Models\MonthlyAttendance;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
 use App\Models\Student;
+use App\Services\XlsxExporter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -331,12 +332,8 @@ class AttendanceController extends Controller
             $matrix[$rec->student_id][$day] = $rec->status;
         }
 
-        $filename = "Rekap_Presensi_Harian_{$class->name}_{$monthName}_{$year}.csv";
-
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ];
+        $safeClass = preg_replace('/[^A-Za-z0-9_\-]/', '_', $class->name);
+        $filename = "Rekap_Presensi_Harian_{$safeClass}_{$monthName}_{$year}.xlsx";
 
         $statusCodeMap = [
             'hadir' => 'H',
@@ -346,47 +343,51 @@ class AttendanceController extends Controller
             'alpa' => 'A',
         ];
 
-        $callback = function () use ($students, $records, $matrix, $class, $monthName, $year, $daysInMonth, $school, $statusCodeMap) {
-            $handle = fopen('php://output', 'w');
-            fputs($handle, "\xEF\xBB\xBF");
+        $headers = ['No', 'NISN', 'Nama Siswa', 'L/P'];
+        $colWidths = [5, 14, 28, 6];
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            $headers[] = (string) $d;
+            $colWidths[] = 4.5;
+        }
+        $headers = array_merge($headers, ['H', 'S', 'I', 'A', '% Hadir']);
+        $colWidths = array_merge($colWidths, [6, 6, 6, 6, 10]);
 
-            fputcsv($handle, [$school->school_name]);
-            fputcsv($handle, ["REKAPITULASI PRESENSI HARIAN SISWA KELAS {$class->name}"]);
-            fputcsv($handle, ["Bulan: {$monthName} {$year}"]);
-            fputcsv($handle, ['Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa']);
-            fputcsv($handle, []);
-
-            $headerRow = ['No', 'NISN', 'Nama Siswa', 'L/P'];
+        $rows = [];
+        $no = 1;
+        foreach ($students as $student) {
+            $row = [$no++, (string) $student->nisn, $student->name, $student->gender];
             for ($d = 1; $d <= $daysInMonth; $d++) {
-                $headerRow[] = $d;
-            }
-            $headerRow = array_merge($headerRow, ['H', 'S', 'I', 'A', '% Hadir']);
-            fputcsv($handle, $headerRow);
-
-            $no = 1;
-            foreach ($students as $student) {
-                $row = [$no++, $student->nisn, $student->name, $student->gender];
-                for ($d = 1; $d <= $daysInMonth; $d++) {
-                    $st = $matrix[$student->id][$d] ?? null;
-                    $row[] = $st ? ($statusCodeMap[$st] ?? '-') : '';
-                }
-
-                $sr = $records->where('student_id', $student->id);
-                $h = $sr->whereIn('status', ['hadir', 'terlambat'])->count();
-                $s = $sr->where('status', 'sakit')->count();
-                $i = $sr->where('status', 'izin')->count();
-                $a = $sr->where('status', 'alpa')->count();
-                $total = $sr->count();
-                $pct = $total > 0 ? round(($h / $total) * 100, 1) . '%' : '0%';
-
-                $row = array_merge($row, [$h, $s, $i, $a, $pct]);
-                fputcsv($handle, $row);
+                $st = $matrix[$student->id][$d] ?? null;
+                $row[] = $st ? ($statusCodeMap[$st] ?? '-') : '';
             }
 
-            fclose($handle);
-        };
+            $sr = $records->where('student_id', $student->id);
+            $h = $sr->whereIn('status', ['hadir', 'terlambat'])->count();
+            $s = $sr->where('status', 'sakit')->count();
+            $i = $sr->where('status', 'izin')->count();
+            $a = $sr->where('status', 'alpa')->count();
+            $total = $sr->count();
+            $pct = $total > 0 ? round(($h / $total) * 100, 1) . '%' : '0%';
 
-        return response()->stream($callback, 200, $headers);
+            $row = array_merge($row, [$h, $s, $i, $a, $pct]);
+            $rows[] = $row;
+        }
+
+        $titleLines = [
+            $school->school_name,
+            "REKAPITULASI PRESENSI HARIAN SISWA KELAS {$class->name}",
+            "Bulan: {$monthName} {$year}",
+        ];
+
+        return XlsxExporter::download(
+            $filename,
+            "Presensi {$class->name}",
+            $titleLines,
+            $headers,
+            $rows,
+            $colWidths,
+            'Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa'
+        );
     }
 
     public function input(Request $request)
@@ -551,57 +552,55 @@ class AttendanceController extends Controller
             ->keyBy('student_id');
 
         $effectiveDays = $records->first()?->effective_days ?? 22;
-        $filename = "Rekap_Presensi_Bulanan_{$class->name}_{$monthName}_{$year}.csv";
+        $safeClass = preg_replace('/[^A-Za-z0-9_\-]/', '_', $class->name);
+        $filename = "Rekap_Presensi_Bulanan_{$safeClass}_{$monthName}_{$year}.xlsx";
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        $headers = ['No', 'NISN', 'NIS', 'Nama Siswa', 'L/P', 'Hari Efektif', 'Hadir', 'Sakit (S)', 'Izin (I)', 'Alpa (A)', '% Kehadiran', 'Keterangan'];
+        $colWidths = [5, 14, 10, 28, 6, 12, 8, 10, 10, 10, 13, 28];
+
+        $rows = [];
+        $no = 1;
+        foreach ($students as $student) {
+            $rec = $records->get($student->id);
+            $eff = $rec ? (int) $rec->effective_days : (int) $effectiveDays;
+            $sakit = $rec ? (int) $rec->sakit : 0;
+            $izin = $rec ? (int) $rec->izin : 0;
+            $alpa = $rec ? (int) $rec->alpa : 0;
+            $hadir = $rec ? (int) $rec->hadir : $eff;
+            $notes = $rec ? (string) ($rec->notes ?? '') : '';
+            $pct = $eff > 0 ? round(($hadir / $eff) * 100, 1) . '%' : '100%';
+
+            $rows[] = [
+                $no++,
+                (string) $student->nisn,
+                (string) ($student->nis ?? '-'),
+                $student->name,
+                $student->gender,
+                $eff,
+                $hadir,
+                $sakit,
+                $izin,
+                $alpa,
+                $pct,
+                $notes,
+            ];
+        }
+
+        $titleLines = [
+            $school->school_name,
+            "REKAPITULASI PRESENSI BULANAN SISWA KELAS {$class->name}",
+            "Bulan: {$monthName} {$year}  |  Hari Efektif Belajar: {$effectiveDays} Hari",
         ];
 
-        $callback = function () use ($students, $records, $class, $monthName, $year, $school, $effectiveDays) {
-            $handle = fopen('php://output', 'w');
-            fputs($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [$school->school_name]);
-            fputcsv($handle, ["REKAPITULASI PRESENSI BULANAN SISWA KELAS {$class->name}"]);
-            fputcsv($handle, ["Bulan: {$monthName} {$year}"]);
-            fputcsv($handle, ["Hari Efektif Belajar: {$effectiveDays} Hari"]);
-            fputcsv($handle, []);
-
-            // Column Header
-            fputcsv($handle, ['No', 'NISN', 'NIS', 'Nama Siswa', 'L/P', 'Hari Efektif', 'Hadir', 'Sakit (S)', 'Izin (I)', 'Alpa (A)', '% Kehadiran', 'Keterangan']);
-
-            $no = 1;
-            foreach ($students as $student) {
-                $rec = $records->get($student->id);
-                $eff = $rec ? $rec->effective_days : $effectiveDays;
-                $sakit = $rec ? $rec->sakit : 0;
-                $izin = $rec ? $rec->izin : 0;
-                $alpa = $rec ? $rec->alpa : 0;
-                $hadir = $rec ? $rec->hadir : $eff;
-                $notes = $rec ? $rec->notes : '';
-                $pct = $eff > 0 ? round(($hadir / $eff) * 100, 1) . '%' : '100%';
-
-                fputcsv($handle, [
-                    $no++,
-                    $student->nisn,
-                    $student->nis ?? '-',
-                    $student->name,
-                    $student->gender,
-                    $eff,
-                    $hadir,
-                    $sakit,
-                    $izin,
-                    $alpa,
-                    $pct,
-                    $notes,
-                ]);
-            }
-
-            fclose($handle);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return XlsxExporter::download(
+            $filename,
+            "Rekap {$class->name}",
+            $titleLines,
+            $headers,
+            $rows,
+            $colWidths,
+            'Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa'
+        );
     }
 
     public function printRecap(Request $request)

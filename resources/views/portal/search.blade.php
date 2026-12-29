@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cek Kedisiplinan & Presensi Siswa - {{ $school->school_name }}</title>
+    <title>Portal Informasi Wali Murid - {{ $school->school_name }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -16,7 +16,7 @@
             <div class="inline-flex w-14 h-14 rounded-2xl bg-emerald-500 items-center justify-center text-white shadow-xl shadow-emerald-500/30 mb-1">
                 <i data-lucide="shield-check" class="w-8 h-8"></i>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">PORTAL INFORMASI WALI SISWA</h1>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">PORTAL INFORMASI WALI MURID</h1>
             <p class="text-xs sm:text-sm text-emerald-400 font-medium">{{ $school->school_name }}</p>
             <p class="text-xs text-slate-400 max-w-md mx-auto">
                 Masukkan 10 digit Nomor Induk Siswa Nasional (NISN) untuk memantau rekapitulasi kehadiran dan poin tata tertib ananda secara transparan.

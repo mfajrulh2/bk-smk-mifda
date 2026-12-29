@@ -90,13 +90,7 @@
     </div>
 
     <!-- Kop Surat Resmi -->
-    <div class="header">
-        <h2>PEMERINTAH DAERAH PROVINSI</h2>
-        <h2>DINAS PENDIDIKAN DAN KEBUDAYAAN</h2>
-        <h1>{{ $school->school_name }}</h1>
-        <p>{{ $school->school_address }} &bull; Telepon: {{ $school->school_phone }}</p>
-        <p>Laman: www.smkn1teladan.sch.id &bull; Pos-el: {{ $school->school_email }}</p>
-    </div>
+    @include('partials.letterhead', ['school' => $school])
 
     <!-- Metadata Surat -->
     <table class="meta-table">
@@ -104,7 +98,7 @@
             <td style="width: 15%;">Nomor</td>
             <td style="width: 2%;">:</td>
             <td style="width: 48%;"><strong>{{ $summons->letter_number }}</strong></td>
-            <td style="width: 35%; text-align: right;">Jakarta, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</td>
+            <td style="width: 35%; text-align: right;">{{ $school->city ?: 'Grobogan' }}, {{ \Carbon\Carbon::now()->translatedFormat('d F Y') }}</td>
         </tr>
         <tr>
             <td>Lampiran</td>
