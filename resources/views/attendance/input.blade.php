@@ -162,11 +162,19 @@
             </div>
 
             <!-- Info Guide -->
-            <div class="px-5 py-3 bg-emerald-50/50 border-b border-emerald-100/60 text-xs text-emerald-800 flex items-center gap-2">
-                <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0"></i>
-                <span>
-                    Cukup isikan jumlah hari <strong>Sakit (S)</strong>, <strong>Izin (I)</strong>, dan <strong>Alpa (A)</strong>. Jumlah <strong>Hadir</strong> dan <strong>% Kehadiran</strong> akan otomatis terhitung.
-                </span>
+            <div class="px-5 py-3 bg-emerald-50/50 border-b border-emerald-100/60 text-xs text-emerald-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                    <span>
+                        Cukup isikan jumlah hari <strong>Sakit (S)</strong>, <strong>Izin (I)</strong>, dan <strong>Alpa (A)</strong>. Jumlah <strong>Hadir</strong> dan <strong>% Kehadiran</strong> akan otomatis terhitung.
+                    </span>
+                </div>
+                @if(!empty($holidaysInMonth))
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">
+                        <i data-lucide="calendar-off" class="w-3.5 h-3.5"></i>
+                        {{ count($holidaysInMonth) }} hari libur bulan ini &bull; saran hari efektif: {{ $suggestedEffectiveDays }} hari
+                    </span>
+                @endif
             </div>
 
             <!-- Student List Table -->

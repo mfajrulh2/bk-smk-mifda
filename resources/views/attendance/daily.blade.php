@@ -93,6 +93,26 @@
     </div>
 
     @if($selectedClass)
+    @if(!empty($holiday))
+        <div class="p-4 sm:p-5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-3 shadow-xs">
+            <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <i data-lucide="calendar-off" class="w-5 h-5"></i>
+            </div>
+            <div class="text-xs sm:text-sm text-rose-900">
+                <p class="font-extrabold">Hari Libur: {{ $holiday->name }} <span class="ml-1 px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-bold uppercase">{{ $holiday->type_label }}</span></p>
+                <p class="text-xs text-rose-700 mt-0.5">
+                    Tanggal <strong>{{ $dateObj->translatedFormat('l, d F Y') }}</strong> terdaftar sebagai hari libur{{ $holiday->description ? ' (' . $holiday->description . ')' : '' }}.
+                    Presensi harian tidak wajib diisi pada tanggal ini (tetap tersedia jika ada kegiatan khusus sekolah).
+                </p>
+            </div>
+        </div>
+    @elseif($dateObj->isSunday())
+        <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center gap-3 text-xs text-amber-900">
+            <i data-lucide="sun" class="w-5 h-5 text-amber-600 shrink-0"></i>
+            <span>Tanggal <strong>{{ $dateObj->translatedFormat('l, d F Y') }}</strong> adalah hari <strong>Minggu</strong> (akhir pekan).</span>
+        </div>
+    @endif
+
     <!-- Ringkasan Live -->
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs text-center">

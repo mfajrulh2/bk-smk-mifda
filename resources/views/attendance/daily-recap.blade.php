@@ -117,6 +117,7 @@
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-blue-100 text-blue-800 inline-flex items-center justify-center font-bold">S</span> Sakit</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-purple-100 text-purple-800 inline-flex items-center justify-center font-bold">I</span> Izin</span>
             <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-rose-100 text-rose-800 inline-flex items-center justify-center font-bold">A</span> Alpa</span>
+            <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-rose-200 text-rose-900 inline-flex items-center justify-center font-bold">L</span> Libur</span>
             <span class="text-slate-400">&bull; Klik angka tanggal pada header untuk membuka/mengedit absensi hari tersebut.</span>
         </div>
 
@@ -131,11 +132,12 @@
                             @php
                                 $dCarbon = \Carbon\Carbon::createFromDate($year, $month, $d);
                                 $isSunday = $dCarbon->isSunday();
+                                $hol = $holidayMap[$d] ?? null;
                                 $dFormatted = $dCarbon->format('Y-m-d');
                             @endphp
-                            <th class="py-2 px-1 text-center border-r border-slate-200/70 min-w-[26px] {{ $isSunday ? 'bg-rose-50 text-rose-500' : '' }}">
+                            <th class="py-2 px-1 text-center border-r border-slate-200/70 min-w-[26px] {{ $hol ? 'bg-rose-200 text-rose-900' : ($isSunday ? 'bg-rose-50 text-rose-500' : '') }}">
                                 <a href="{{ route('attendance.daily', ['class_id' => $selectedClass->id, 'date' => $dFormatted]) }}"
-                                   title="Input/edit tanggal {{ $dCarbon->translatedFormat('l, d F Y') }}"
+                                   title="{{ $hol ? 'LIBUR: ' . $hol->name . ' (' . $dCarbon->translatedFormat('l, d F Y') . ')' : 'Input/edit tanggal ' . $dCarbon->translatedFormat('l, d F Y') }}"
                                    class="hover:underline block">
                                     {{ $d }}
                                 </a>
@@ -171,13 +173,18 @@
                                 @php
                                     $rec = $matrix[$student->id][$d] ?? null;
                                     $b = $rec ? ($badgeMap[$rec->status] ?? null) : null;
+                                    $hol = $holidayMap[$d] ?? null;
                                     $isSunday = \Carbon\Carbon::createFromDate($year, $month, $d)->isSunday();
                                 @endphp
-                                <td class="py-1.5 px-0.5 text-center border-r border-slate-100 {{ $isSunday ? 'bg-rose-50/40' : '' }}"
-                                    @if($rec && $rec->notes) title="{{ $rec->notes }}" @endif>
+                                <td class="py-1.5 px-0.5 text-center border-r border-slate-100 {{ $hol ? 'bg-rose-50' : ($isSunday ? 'bg-rose-50/40' : '') }}"
+                                    @if($rec && $rec->notes) title="{{ $rec->notes }}" @elseif($hol) title="Libur: {{ $hol->name }}" @endif>
                                     @if($b)
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded font-black text-[10px] {{ $b['cls'] }}">
                                             {{ $b['code'] }}
+                                        </span>
+                                    @elseif($hol)
+                                        <span class="inline-flex items-center justify-center w-5 h-5 rounded font-black text-[10px] bg-rose-200 text-rose-900">
+                                            L
                                         </span>
                                     @else
                                         <span class="text-slate-300">-</span>

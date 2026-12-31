@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttendanceRecord;
+use App\Models\Holiday;
 use App\Models\MonthlyAttendance;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
@@ -86,6 +87,7 @@ class AttendanceController extends Controller
         }
 
         $alreadyRecorded = $existingRecords->isNotEmpty();
+        $holiday = Holiday::findByDate($dateObj);
 
         return view('attendance.daily', compact(
             'classes',
@@ -94,7 +96,8 @@ class AttendanceController extends Controller
             'dateObj',
             'students',
             'existingRecords',
-            'alreadyRecorded'
+            'alreadyRecorded',
+            'holiday'
         ));
     }
 
@@ -227,6 +230,8 @@ class AttendanceController extends Controller
             $totalRecordedDays = 0;
         }
 
+        $holidayMap = Holiday::getMonthMap($month, $year);
+
         return view('attendance.daily-recap', compact(
             'classes',
             'selectedClass',
@@ -237,7 +242,8 @@ class AttendanceController extends Controller
             'matrix',
             'summaryData',
             'recordedDates',
-            'totalRecordedDays'
+            'totalRecordedDays',
+            'holidayMap'
         ));
     }
 
@@ -352,13 +358,21 @@ class AttendanceController extends Controller
         $headers = array_merge($headers, ['H', 'S', 'I', 'A', '% Hadir']);
         $colWidths = array_merge($colWidths, [6, 6, 6, 6, 10]);
 
+        $holidayMap = Holiday::getMonthMap($month, $year);
+
         $rows = [];
         $no = 1;
         foreach ($students as $student) {
             $row = [$no++, (string) $student->nisn, $student->name, $student->gender];
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $st = $matrix[$student->id][$d] ?? null;
-                $row[] = $st ? ($statusCodeMap[$st] ?? '-') : '';
+                if ($st) {
+                    $row[] = $statusCodeMap[$st] ?? '-';
+                } elseif (isset($holidayMap[$d])) {
+                    $row[] = 'L';
+                } else {
+                    $row[] = '';
+                }
             }
 
             $sr = $records->where('student_id', $student->id);
@@ -379,6 +393,15 @@ class AttendanceController extends Controller
             "Bulan: {$monthName} {$year}",
         ];
 
+        $footerNote = 'Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa, L = Libur';
+        if (!empty($holidayMap)) {
+            $hList = [];
+            foreach ($holidayMap as $day => $hol) {
+                $hList[] = "{$day} {$monthName}: {$hol->name}";
+            }
+            $footerNote .= ' | Hari Libur: ' . implode('; ', $hList);
+        }
+
         return XlsxExporter::download(
             $filename,
             "Presensi {$class->name}",
@@ -386,7 +409,7 @@ class AttendanceController extends Controller
             $headers,
             $rows,
             $colWidths,
-            'Keterangan: H = Hadir, S = Sakit, I = Izin, A = Alpa'
+            $footerNote
         );
     }
 
@@ -398,6 +421,9 @@ class AttendanceController extends Controller
         $year = (int) $request->input('year', Carbon::now()->year);
 
         $selectedClass = $classId ? SchoolClass::with('students')->find($classId) : $classes->first();
+
+        $holidaysInMonth = Holiday::getMonthMap($month, $year);
+        $suggestedEffectiveDays = Holiday::countEffectiveDays($month, $year);
 
         if ($selectedClass) {
             $students = Student::where('class_id', $selectedClass->id)
@@ -411,14 +437,14 @@ class AttendanceController extends Controller
                 ->get()
                 ->keyBy('student_id');
 
-            $effectiveDays = $existingRecords->first()?->effective_days ?? 22;
+            $effectiveDays = $existingRecords->first()?->effective_days ?? $suggestedEffectiveDays;
         } else {
             $students = collect();
             $existingRecords = collect();
-            $effectiveDays = 22;
+            $effectiveDays = $suggestedEffectiveDays;
         }
 
-        return view('attendance.input', compact('classes', 'selectedClass', 'month', 'year', 'effectiveDays', 'students', 'existingRecords'));
+        return view('attendance.input', compact('classes', 'selectedClass', 'month', 'year', 'effectiveDays', 'suggestedEffectiveDays', 'holidaysInMonth', 'students', 'existingRecords'));
     }
 
     public function save(Request $request)

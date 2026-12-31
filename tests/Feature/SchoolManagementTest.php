@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AttendanceRecord;
 use App\Models\CounselingService;
+use App\Models\Holiday;
 use App\Models\ParentSummons;
 use App\Models\SchoolClass;
 use App\Models\SchoolSetting;
@@ -12,6 +13,7 @@ use App\Models\StudentViolation;
 use App\Models\User;
 use App\Models\ViolationCategory;
 use App\Models\ViolationType;
+use App\Services\DatabaseBackupService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -512,6 +514,158 @@ class SchoolManagementTest extends TestCase
             'name' => 'XI TKJ 2',
             'level' => 'XI',
         ]);
+    }
+
+    public function test_holidays_crud_and_attendance_integration(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $guru = User::where('role', 'guru')->first();
+        $class = SchoolClass::first();
+
+        // 1. Tambah 1 hari libur nasional
+        $this->actingAs($admin)->post(route('master.holidays.store'), [
+            'date' => '2026-12-25',
+            'name' => 'Hari Raya Natal',
+            'type' => 'nasional',
+            'description' => 'Libur nasional',
+        ])->assertSessionHas('success');
+
+        // 2. Tambah rentang hari libur semester (3 hari)
+        $this->actingAs($admin)->post(route('master.holidays.store'), [
+            'date' => '2026-12-28',
+            'end_date' => '2026-12-30',
+            'name' => 'Libur Semester Ganjil',
+            'type' => 'semester',
+        ])->assertSessionHas('success');
+
+        $this->assertEquals(4, Holiday::whereYear('date', 2026)->count());
+
+        // 3. Halaman Master Hari Libur menampilkan daftar
+        $indexRes = $this->actingAs($admin)->get(route('master.holidays', ['year' => 2026]));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('Hari Raya Natal');
+        $indexRes->assertSee('Libur Semester Ganjil');
+
+        // 4. Guru (non-admin) tidak bisa mengakses Master Hari Libur
+        $this->actingAs($guru)->get(route('master.holidays'))->assertStatus(403);
+
+        // 5. Terintegrasi di Input Presensi Harian (banner libur)
+        $dailyRes = $this->actingAs($guru)->get(route('attendance.daily', [
+            'class_id' => $class->id,
+            'date' => '2026-12-25',
+        ]));
+        $dailyRes->assertStatus(200);
+        $dailyRes->assertSee('Hari Libur: Hari Raya Natal');
+
+        // 6. Terintegrasi di Matriks Rekap Harian (legenda L & tooltip libur)
+        $recapRes = $this->actingAs($guru)->get(route('attendance.daily.recap', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $recapRes->assertStatus(200);
+        $recapRes->assertSee('LIBUR: Hari Raya Natal');
+
+        // 7. Terintegrasi di Ekspor Excel Harian
+        $exportRes = $this->actingAs($guru)->get(route('attendance.daily.export', [
+            'class_id' => $class->id,
+            'month' => 12,
+            'year' => 2026,
+        ]));
+        $exportRes->assertStatus(200);
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($exportRes->getFile()->getPathname()) === true);
+        $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        $this->assertStringContainsString('Hari Raya Natal', $xml);
+
+        // 8. Edit & hapus hari libur
+        $holiday = Holiday::whereDate('date', '2026-12-25')->first();
+        $this->actingAs($admin)->put(route('master.holidays.update', $holiday->id), [
+            'date' => '2026-12-25',
+            'name' => 'Libur Natal 2026',
+            'type' => 'nasional',
+        ])->assertSessionHas('success');
+        $this->assertDatabaseHas('holidays', ['id' => $holiday->id, 'name' => 'Libur Natal 2026']);
+
+        $this->actingAs($admin)->delete(route('master.holidays.destroy', $holiday->id))
+            ->assertSessionHas('success');
+        $this->assertDatabaseMissing('holidays', ['id' => $holiday->id]);
+
+        // Cleanup rentang agar tidak mempengaruhi test lain
+        Holiday::whereYear('date', 2026)->delete();
+    }
+
+    public function test_database_backup_download_and_restore(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+        $guru = User::where('role', 'guru')->first();
+        $service = app(DatabaseBackupService::class);
+        $beforeFiles = array_column($service->listBackups(), 'filename');
+
+        try {
+            // 1. Non-admin tidak boleh mengakses Backup & Restore
+            $this->actingAs($guru)->get(route('master.backup'))->assertStatus(403);
+
+            // 2. Halaman index dapat diakses admin
+            $indexRes = $this->actingAs($admin)->get(route('master.backup'));
+            $indexRes->assertStatus(200);
+            $indexRes->assertSee('Backup &amp; Unduh Database', false);
+            $indexRes->assertSee('Restore Data dari File Backup');
+
+            // 3. Buat & unduh backup JSON
+            $jsonRes = $this->actingAs($admin)->post(route('master.backup.create'), [
+                'format' => 'json',
+                'action' => 'download',
+            ]);
+            $jsonRes->assertStatus(200);
+            $jsonPath = $jsonRes->getFile()->getPathname();
+            $jsonContent = file_get_contents($jsonPath);
+            $decoded = json_decode($jsonContent, true);
+            $this->assertIsArray($decoded);
+            $this->assertEquals('bk-smk-mifda', $decoded['meta']['app']);
+            $this->assertNotEmpty($decoded['tables']['students']);
+
+            // 4. Buat & unduh backup SQL (harus memuat explicit column names)
+            $sqlRes = $this->actingAs($admin)->post(route('master.backup.create'), [
+                'format' => 'sql',
+                'action' => 'download',
+            ]);
+            $sqlRes->assertStatus(200);
+            $sqlContent = file_get_contents($sqlRes->getFile()->getPathname());
+            $this->assertStringContainsString('SET FOREIGN_KEY_CHECKS=0;', $sqlContent);
+            $this->assertStringContainsString('INSERT INTO `students` (', $sqlContent);
+
+            // 5. Reject file backup JSON tidak valid
+            $badUpload = UploadedFile::fake()->createWithContent('bad.json', '{"meta":{"app":"other"},"tables":{}}');
+            $this->actingAs($admin)->post(route('master.backup.restore'), [
+                'backup_file' => $badUpload,
+                'confirm_restore' => '1',
+            ])->assertSessionHas('error');
+
+            // 6. Modifikasi data sementara lalu restore dari JSON
+            $firstStudent = Student::first();
+            $originalName = $firstStudent->name;
+            $firstStudent->update(['name' => 'NAMA SEMENTARA TEST RESTORE']);
+            $this->assertDatabaseHas('students', ['id' => $firstStudent->id, 'name' => 'NAMA SEMENTARA TEST RESTORE']);
+
+            $goodUpload = UploadedFile::fake()->createWithContent('backup.json', $jsonContent);
+            $restoreRes = $this->actingAs($admin)->post(route('master.backup.restore'), [
+                'backup_file' => $goodUpload,
+                'confirm_restore' => '1',
+            ]);
+            $restoreRes->assertRedirect(route('master.backup'));
+            $restoreRes->assertSessionHas('success');
+
+            $this->assertDatabaseHas('students', ['id' => $firstStudent->id, 'name' => $originalName]);
+        } finally {
+            // Hapus semua file backup sementara yang dibuat oleh test
+            foreach ($service->listBackups() as $b) {
+                if (!in_array($b['filename'], $beforeFiles, true)) {
+                    $service->deleteBackup($b['filename']);
+                }
+            }
+        }
     }
 
     public function test_public_nisn_portal_search(): void

@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CounselingController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HolidayController;
 use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\RestorationController;
@@ -168,6 +170,19 @@ Route::middleware('auth')->group(function () {
         Route::get('/users', [MasterDataController::class, 'users'])->name('users');
         Route::post('/users/store', [MasterDataController::class, 'userStore'])->name('users.store');
         Route::put('/users/{id}', [MasterDataController::class, 'userUpdate'])->name('users.update');
+
+        // Hari Libur
+        Route::get('/holidays', [HolidayController::class, 'index'])->name('holidays');
+        Route::post('/holidays/store', [HolidayController::class, 'store'])->name('holidays.store');
+        Route::put('/holidays/{id}', [HolidayController::class, 'update'])->name('holidays.update');
+        Route::delete('/holidays/{id}', [HolidayController::class, 'destroy'])->name('holidays.destroy');
+
+        // Backup & Restore Database
+        Route::get('/backup', [BackupController::class, 'index'])->name('backup');
+        Route::post('/backup/create', [BackupController::class, 'create'])->name('backup.create');
+        Route::get('/backup/download/{filename}', [BackupController::class, 'download'])->name('backup.download');
+        Route::post('/backup/restore', [BackupController::class, 'restore'])->name('backup.restore');
+        Route::delete('/backup/{filename}', [BackupController::class, 'destroy'])->name('backup.destroy');
 
         // Pengaturan Sekolah
         Route::get('/settings', [MasterDataController::class, 'settings'])->name('settings');

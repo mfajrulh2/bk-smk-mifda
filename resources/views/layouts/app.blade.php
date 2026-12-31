@@ -205,6 +205,18 @@
                             <i data-lucide="settings" class="w-4 h-4"></i>
                             <span>Pengaturan Sekolah</span>
                         </a>
+
+                        <a href="{{ route('master.holidays') }}" 
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-lg transition-colors {{ request()->routeIs('master.holidays*') ? 'bg-slate-800 text-white font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            <i data-lucide="calendar-off" class="w-4 h-4 text-rose-400"></i>
+                            <span>Hari Libur</span>
+                        </a>
+
+                        <a href="{{ route('master.backup') }}" 
+                           class="flex items-center gap-3 px-3.5 py-2 rounded-lg transition-colors {{ request()->routeIs('master.backup*') ? 'bg-slate-800 text-white font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                            <i data-lucide="database-backup" class="w-4 h-4 text-sky-400"></i>
+                            <span>Backup &amp; Restore</span>
+                        </a>
                     @endif
 
                 @else
