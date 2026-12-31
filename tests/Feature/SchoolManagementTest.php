@@ -456,6 +456,64 @@ class SchoolManagementTest extends TestCase
         $this->assertDatabaseMissing('counseling_services', ['id' => $kelompok->id]);
     }
 
+    public function test_student_import_handles_xlsx_and_duplicate_or_scientific_nis(): void
+    {
+        $admin = User::where('role', 'admin')->first();
+
+        // 1. Download template .xlsx
+        $tplXlsx = $this->actingAs($admin)->get(route('master.students.template'));
+        $tplXlsx->assertStatus(200);
+        $tplXlsx->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $xlsxPath = $tplXlsx->getFile()->getPathname();
+
+        // 2. Import kembali file template .xlsx (NIS 12 digit & nol di depan NISN/WA utuh)
+        $xlsxContent = file_get_contents($xlsxPath);
+        $xlsxUpload = UploadedFile::fake()->createWithContent('template_import_siswa.xlsx', $xlsxContent);
+        $resXlsx = $this->actingAs($admin)->post(route('master.students.import'), [
+            'csv_file' => $xlsxUpload,
+        ]);
+        $resXlsx->assertSessionHas('success');
+        $this->assertDatabaseHas('students', [
+            'nisn' => '0081234590',
+            'nis' => '698953470001',
+            'name' => 'Contoh Siswa Baru',
+        ]);
+
+        // 3. Import CSV dengan pemisah titik koma (;), notasi ilmiah (6.98953E+11), dan duplikat NIS
+        $csv = implode("\n", [
+            "\xEF\xBB\xBFNISN;NIS;Nama Siswa;Jenis Kelamin (L/P);Nama Kelas;Nama Orang Tua;No WA Ortu;Alamat",
+            "0116833521;6.98953E+11;Siswa Satu;L;X RPL 1;Bapak Satu;081200000001;\"Desa A, RT 1 RW 2\"",
+            "0116833522;6.98953E+11;Siswa Dua;P;X RPL 1;Bapak Dua;081200000002;\"Desa B, RT 3 RW 4\"",
+            "0116833523;698953470001;Siswa Tiga;L;XI TKJ 2;Samijan;081285744627;Desa Warukaranganyar",
+        ]);
+        $csvUpload = UploadedFile::fake()->createWithContent('siswa.csv', $csv);
+        $resCsv = $this->actingAs($admin)->post(route('master.students.import'), [
+            'csv_file' => $csvUpload,
+        ]);
+        $resCsv->assertSessionHas('success');
+        $resCsv->assertSessionHas('error'); // Ada catatan peringatan notasi ilmiah / duplikat NIS
+
+        $this->assertDatabaseHas('students', [
+            'nisn' => '0116833521',
+            'nis' => null,
+            'name' => 'Siswa Satu',
+        ]);
+        $this->assertDatabaseHas('students', [
+            'nisn' => '0116833522',
+            'nis' => null,
+            'name' => 'Siswa Dua',
+        ]);
+        $this->assertDatabaseHas('students', [
+            'nisn' => '0116833523',
+            'nis' => null, // Bentrok dengan 698953470001 milik Contoh Siswa Baru
+            'name' => 'Siswa Tiga',
+        ]);
+        $this->assertDatabaseHas('classes', [
+            'name' => 'XI TKJ 2',
+            'level' => 'XI',
+        ]);
+    }
+
     public function test_public_nisn_portal_search(): void
     {
         $student = Student::first();

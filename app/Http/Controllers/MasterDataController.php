@@ -11,6 +11,8 @@ use App\Models\Student;
 use App\Models\User;
 use App\Models\ViolationCategory;
 use App\Models\ViolationType;
+use App\Services\XlsxExporter;
+use App\Services\XlsxReader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Response;
@@ -151,66 +153,145 @@ class MasterDataController extends Controller
         return redirect()->route('master.students')->with('success', 'Data siswa berhasil dihapus.');
     }
 
-    public function studentImportTemplate()
+    public function studentImportTemplate(Request $request)
     {
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"template_import_siswa.csv\"",
-        ];
+        if ($request->query('format') === 'csv') {
+            $headers = [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="template_import_siswa.csv"',
+            ];
 
-        $callback = function () {
-            $handle = fopen('php://output', 'w');
-            fputs($handle, "\xEF\xBB\xBF");
-            fputcsv($handle, ['NISN', 'NIS', 'Nama Siswa', 'Jenis Kelamin (L/P)', 'Nama Kelas', 'Nama Orang Tua', 'No WA Ortu', 'Alamat']);
-            fputcsv($handle, ['0081234590', '26050', 'Contoh Siswa Baru', 'L', 'X RPL 1', 'Nama Bapak/Ibu', '081234567890', 'Jl. Merdeka No. 10']);
-            fputcsv($handle, ['0081234591', '26051', 'Contoh Siswi Baru', 'P', 'X TKJ 1', 'Nama Bapak/Ibu', '081234567891', 'Jl. Sudirman No. 20']);
-            fclose($handle);
-        };
+            $callback = function () {
+                $handle = fopen('php://output', 'w');
+                fputs($handle, "\xEF\xBB\xBF");
+                fputcsv($handle, ['NISN', 'NIS', 'Nama Siswa', 'Jenis Kelamin (L/P)', 'Nama Kelas', 'Nama Orang Tua', 'No WA Ortu', 'Alamat'], ',', '"', '');
+                fputcsv($handle, ["'0081234590", "'698953470001", 'Contoh Siswa Baru', 'L', 'X RPL 1', 'Nama Bapak/Ibu', "'081234567890", 'Jl. Merdeka No. 10'], ',', '"', '');
+                fputcsv($handle, ["'0081234591", "'698953470002", 'Contoh Siswi Baru', 'P', 'X TKJ 1', 'Nama Bapak/Ibu', "'081234567891", 'Jl. Sudirman No. 20'], ',', '"', '');
+                fclose($handle);
+            };
 
-        return response()->stream($callback, 200, $headers);
+            return response()->stream($callback, 200, $headers);
+        }
+
+        return XlsxExporter::download(
+            'template_import_siswa.xlsx',
+            'Template Siswa',
+            ['TEMPLATE IMPOR DATA SISWA (Format Teks untuk NISN, NIS, dan No WA)'],
+            ['NISN', 'NIS', 'Nama Siswa', 'Jenis Kelamin (L/P)', 'Nama Kelas', 'Nama Orang Tua', 'No WA Ortu', 'Alamat'],
+            [
+                ['0081234590', '698953470001', 'Contoh Siswa Baru', 'L', 'X RPL 1', 'Nama Bapak/Ibu', '081234567890', 'Jl. Merdeka No. 10, Ngroto'],
+                ['0081234591', '698953470002', 'Contoh Siswi Baru', 'P', 'X TKJ 1', 'Nama Bapak/Ibu', '081234567891', 'Jl. Sudirman No. 20, Gubug'],
+            ],
+            [15, 18, 28, 18, 14, 22, 16, 36],
+            'Tips: Simpan sebagai .xlsx agar NIS panjang tidak berubah menjadi 6.98E+11, dan angka 0 di depan NISN/No WA tidak hilang.'
+        );
     }
 
     public function studentImportProcess(Request $request)
     {
         $request->validate([
-            'csv_file' => 'required|file|mimes:csv,txt|max:5120',
+            'csv_file' => 'required|file|mimes:csv,txt,xlsx|max:5120',
+        ], [
+            'csv_file.mimes' => 'Format file harus berupa Excel (.xlsx) atau CSV (.csv).',
         ]);
 
         $file = $request->file('csv_file');
-        $handle = fopen($file->getRealPath(), 'r');
+        $extension = strtolower($file->getClientOriginalExtension());
 
-        // Check BOM
-        $bom = fread($handle, 3);
-        if ($bom !== "\xEF\xBB\xBF") {
-            rewind($handle);
+        try {
+            $rows = $extension === 'xlsx'
+                ? XlsxReader::readRows($file->getRealPath())
+                : $this->readCsvRows($file->getRealPath());
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Gagal membaca file impor: ' . $e->getMessage());
         }
 
-        $header = fgetcsv($handle, 1000, ',');
-        $imported = 0;
-        $skipped = 0;
+        if (empty($rows)) {
+            return back()->with('error', 'File impor kosong atau tidak memiliki data siswa.');
+        }
 
-        while (($row = fgetcsv($handle, 1000, ',')) !== false) {
-            if (empty($row[0]) || empty($row[2])) {
+        // Skip header row (and optional title row from template .xlsx)
+        $headerIndex = null;
+        foreach ($rows as $idx => $r) {
+            $firstCell = strtoupper(trim((string) ($r[0] ?? '')));
+            if ($firstCell === 'NISN') {
+                $headerIndex = $idx;
+                break;
+            }
+        }
+        $dataRows = $headerIndex !== null
+            ? array_slice($rows, $headerIndex + 1)
+            : array_slice($rows, 1);
+
+        $imported = 0;
+        $updated = 0;
+        $warnings = [];
+        $scientificDetected = false;
+
+        foreach ($dataRows as $idx => $row) {
+            $lineNumber = ($headerIndex !== null ? $headerIndex + 2 : 2) + $idx;
+
+            $nisn = $this->cleanImportIdentifier($row[0] ?? null);
+            $nis = $this->cleanImportIdentifier($row[1] ?? null);
+            $name = isset($row[2]) ? trim((string) $row[2]) : '';
+
+            // Skip blank rows
+            if ($nisn === null && $name === '') {
                 continue;
             }
 
-            $nisn = trim($row[0]);
-            $nis = isset($row[1]) ? trim($row[1]) : null;
-            $name = trim($row[2]);
-            $gender = isset($row[3]) && strtoupper(trim($row[3])) === 'P' ? 'P' : 'L';
-            $className = isset($row[4]) ? trim($row[4]) : 'X RPL 1';
-            $parentName = isset($row[5]) ? trim($row[5]) : null;
-            $parentPhone = isset($row[6]) ? trim($row[6]) : null;
-            $address = isset($row[7]) ? trim($row[7]) : null;
+            if ($nisn === null || $name === '') {
+                $warnings[] = "Baris {$lineNumber}: NISN atau Nama Siswa kosong (dilewati).";
+                continue;
+            }
 
-            // Find or create class
+            if (preg_match('/^\d+(\.\d+)?[eE]\+\d+$/', $nisn)) {
+                $scientificDetected = true;
+                $warnings[] = "Baris {$lineNumber} ({$name}): NISN terpotong notasi ilmiah ({$nisn}).";
+                continue;
+            }
+
+            if ($nis !== null && ($nis === '-' || $nis === '')) {
+                $nis = null;
+            }
+
+            // Detect scientific notation in NIS caused by Excel CSV export (e.g. 6.98953E+11)
+            if ($nis !== null && preg_match('/^\d+(\.\d+)?[eE]\+\d+$/', $nis)) {
+                $scientificDetected = true;
+                $warnings[] = "Baris {$lineNumber} ({$name}): NIS '{$nis}' terpotong notasi ilmiah Excel sehingga dikosongkan sementara.";
+                $nis = null;
+            }
+
+            $genderRaw = strtoupper(trim((string) ($row[3] ?? 'L')));
+            $gender = str_starts_with($genderRaw, 'P') ? 'P' : 'L';
+            $className = trim((string) ($row[4] ?? '')) ?: 'X UMUM';
+            $parentName = isset($row[5]) ? (trim((string) $row[5]) ?: null) : null;
+            $parentPhone = $this->cleanImportIdentifier($row[6] ?? null);
+            $address = isset($row[7]) ? (trim((string) $row[7]) ?: null) : null;
+
+            $level = 'X';
+            if (preg_match('/^(XII|XI|X)\b/i', $className, $m)) {
+                $level = strtoupper($m[1]);
+            }
+
             $class = SchoolClass::firstOrCreate(
                 ['name' => $className],
-                ['level' => 'X', 'major' => 'Umum']
+                ['level' => $level, 'major' => 'Umum']
             );
 
-            // Check if student exists
             $student = Student::where('nisn', $nisn)->first();
+
+            // Prevent UNIQUE constraint crash when NIS belongs to another student
+            if ($nis !== null) {
+                $nisOwner = Student::where('nis', $nis)
+                    ->when($student, fn ($q) => $q->where('id', '!=', $student->id))
+                    ->first();
+                if ($nisOwner) {
+                    $warnings[] = "Baris {$lineNumber} ({$name}): NIS '{$nis}' sudah dipakai oleh {$nisOwner->name} sehingga NIS tidak disimpan.";
+                    $nis = null;
+                }
+            }
+
             if ($student) {
                 $student->update([
                     'nis' => $nis ?: $student->nis,
@@ -221,7 +302,7 @@ class MasterDataController extends Controller
                     'parent_phone' => $parentPhone,
                     'address' => $address,
                 ]);
-                $skipped++;
+                $updated++;
             } else {
                 Student::create([
                     'nisn' => $nisn,
@@ -238,9 +319,88 @@ class MasterDataController extends Controller
             }
         }
 
-        fclose($handle);
+        $message = "Proses impor selesai! {$imported} siswa baru ditambahkan, {$updated} siswa diperbarui.";
 
-        return back()->with('success', "Proses impor selesai! {$imported} siswa baru ditambahkan, {$skipped} siswa diperbarui.");
+        if (!empty($warnings)) {
+            $preview = implode(' ', array_slice($warnings, 0, 5));
+            if (count($warnings) > 5) {
+                $preview .= ' (+' . (count($warnings) - 5) . ' catatan lainnya)';
+            }
+            if ($scientificDetected) {
+                $preview .= ' Tips: Unggah file berformat Excel (.xlsx) asli — jangan CSV yang disimpan ulang Excel — agar NIS panjang tidak berubah menjadi 6.98953E+11.';
+            }
+
+            return back()
+                ->with('success', $message)
+                ->with('error', 'Catatan impor (' . count($warnings) . ' baris): ' . $preview);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    protected function readCsvRows(string $filePath): array
+    {
+        $handle = fopen($filePath, 'r');
+        if ($handle === false) {
+            throw new \RuntimeException('Tidak dapat membuka file CSV.');
+        }
+
+        try {
+            // Strip UTF-8 BOM if present
+            $bom = fread($handle, 3);
+            if ($bom !== "\xEF\xBB\xBF") {
+                rewind($handle);
+            }
+
+            $firstLine = fgets($handle);
+            if ($firstLine === false) {
+                return [];
+            }
+
+            // Auto-detect delimiter (Excel Indonesia commonly exports ';')
+            $commaCount = substr_count($firstLine, ',');
+            $semiCount = substr_count($firstLine, ';');
+            $tabCount = substr_count($firstLine, "\t");
+
+            $delimiter = ',';
+            if ($semiCount > $commaCount && $semiCount >= $tabCount) {
+                $delimiter = ';';
+            } elseif ($tabCount > $commaCount && $tabCount > $semiCount) {
+                $delimiter = "\t";
+            }
+
+            rewind($handle);
+            $bom = fread($handle, 3);
+            if ($bom !== "\xEF\xBB\xBF") {
+                rewind($handle);
+            }
+
+            $rows = [];
+            while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
+                $rows[] = array_map(fn ($v) => (string) ($v ?? ''), $row);
+            }
+
+            return $rows;
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    protected function cleanImportIdentifier(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $clean = trim((string) $value);
+        // Strip leading apostrophe added by Excel to keep leading zeroes
+        $clean = ltrim($clean, "'`");
+        $clean = trim($clean);
+
+        return $clean === '' ? null : $clean;
     }
 
     // ==================== CLASSES ====================

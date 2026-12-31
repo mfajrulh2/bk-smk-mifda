@@ -179,22 +179,31 @@
             </div>
 
             <p class="text-xs text-slate-500 leading-relaxed">
-                Unggah file berformat <strong>.CSV</strong> sesuai dengan struktur template standar. Jika siswa dengan NISN sama sudah ada, datanya akan diperbarui secara otomatis.
+                Unggah file berformat <strong>Microsoft Excel (.xlsx)</strong> <em>(disarankan)</em> atau <strong>.CSV</strong> sesuai struktur template. Jika siswa dengan NISN sama sudah ada, datanya otomatis diperbarui.
             </p>
+
+            <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 leading-relaxed">
+                <strong>Tips NIS &amp; NISN:</strong> Gunakan format <strong>.xlsx</strong> agar NIS panjang (12 digit seperti <code>698953470001</code>) tidak berubah menjadi <code>6.98953E+11</code> dan angka <code>0</code> di depan NISN/No WA tetap utuh.
+            </div>
 
             <form action="{{ route('master.students.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Pilih File CSV Siswa</label>
-                    <input type="file" name="csv_file" required accept=".csv,.txt"
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Pilih File Excel (.xlsx) atau CSV</label>
+                    <input type="file" name="csv_file" required accept=".xlsx,.csv,.txt"
                            class="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
                 </div>
 
                 <div class="p-3 bg-slate-50 rounded-xl text-[11px] text-slate-500 flex items-center justify-between">
                     <span>Belum memiliki format template?</span>
-                    <a href="{{ route('master.students.template') }}" class="font-bold text-blue-600 hover:underline">
-                        Unduh Template &rarr;
-                    </a>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('master.students.template') }}" class="font-bold text-emerald-700 hover:underline">
+                            Template .xlsx &rarr;
+                        </a>
+                        <a href="{{ route('master.students.template', ['format' => 'csv']) }}" class="font-semibold text-blue-600 hover:underline">
+                            .csv
+                        </a>
+                    </div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2">
