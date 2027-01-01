@@ -7,7 +7,7 @@
 
 <div class="letterhead" style="position: relative; display: flex; align-items: center; justify-content: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 20px; min-height: 82px;">
     @if($hasLogo)
-        <img src="{{ asset('storage/' . $school->logo_path) }}" alt="Logo Sekolah"
+        <img src="{{ url('/media/' . ltrim($school->logo_path, '/')) }}" alt="Logo Sekolah"
              style="position: absolute; left: 4px; top: 50%; transform: translateY(-50%); width: 74px; height: 74px; object-fit: contain;">
     @endif
 

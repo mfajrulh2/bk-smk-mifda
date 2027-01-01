@@ -170,6 +170,15 @@ class SchoolManagementTest extends TestCase
         $this->assertNotNull($settings->logo_path);
         Storage::disk('public')->assertExists($settings->logo_path);
 
+        // Pastikan logo dapat diakses lewat route /media/... tanpa bergantung symlink public/storage
+        $mediaRes = $this->get('/media/' . ltrim($settings->logo_path, '/'));
+        $mediaRes->assertStatus(200);
+        $mediaRes->assertHeader('content-type', 'image/png');
+
+        // Path traversal / folder luar tidak boleh diakses
+        $this->get('/media/../.env')->assertStatus(404);
+        $this->get('/media/other/secret.png')->assertStatus(404);
+
         // Cek cetak rekap presensi
         $printAttendance = $this->actingAs($admin)->get(route('attendance.print', [
             'class_id' => $class->id,

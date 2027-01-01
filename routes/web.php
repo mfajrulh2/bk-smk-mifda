@@ -21,6 +21,29 @@ Route::get('/', function () {
 // Public Portal Cek Siswa (Orang tua bisa cek via NISN)
 Route::get('/cek-siswa', [PortalController::class, 'search'])->name('portal.search');
 
+// Fallback penyaji file upload (logo kop surat & bukti pelanggaran) agar tetap tampil meski symlink storage tidak aktif di shared hosting
+Route::get('/media/{path}', function (string $path) {
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    if (!$disk->exists($path)) {
+        abort(404);
+    }
+
+    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+    $mimeMap = [
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'gif' => 'image/gif',
+    ];
+    $contentType = $mimeMap[$ext] ?? 'application/octet-stream';
+
+    return response($disk->get($path), 200, [
+        'Content-Type' => $contentType,
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->where('path', '^(logos|violations)/[A-Za-z0-9._-]+$')->name('media.show');
+
 // Hosting Web Installer Helper (Untuk Cloud Hosting Tanpa Terminal)
 Route::get('/hosting-setup', function (\Illuminate\Http\Request $request) {
     if ($request->query('token') !== 'smkmifda2026') {

@@ -86,7 +86,7 @@
                 <div>
                     <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Foto Barang Bukti / Dokumentasi:</h4>
                     <div class="rounded-xl overflow-hidden border border-slate-200 max-w-md bg-slate-900">
-                        <img src="{{ asset('storage/' . $violation->proof_image) }}" alt="Bukti Pelanggaran" class="w-full h-auto object-contain max-h-80">
+                        <img src="{{ url('/media/' . ltrim($violation->proof_image, '/')) }}" alt="Bukti Pelanggaran" class="w-full h-auto object-contain max-h-80">
                     </div>
                 </div>
             @endif

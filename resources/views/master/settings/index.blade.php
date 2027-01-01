@@ -6,7 +6,7 @@
 @section('content')
 @php
     $hasLogo = !empty($settings->logo_path) && \Illuminate\Support\Facades\Storage::disk('public')->exists($settings->logo_path);
-    $currentLogoUrl = $hasLogo ? asset('storage/' . $settings->logo_path) : '';
+    $currentLogoUrl = $hasLogo ? url('/media/' . ltrim($settings->logo_path, '/')) : '';
 @endphp
 
 <div class="py-6 max-w-4xl mx-auto space-y-6" x-data="{
